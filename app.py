@@ -44,6 +44,7 @@ class Tab:
     cursor: int = 0
     index: int = 0
     zoom: float = 1.0
+    fit_width: bool = True
     dirty: bool = False
 
     @property
@@ -84,6 +85,11 @@ class Studio:
         self.full = False
         self.updating = False
         self.update_status = None
+        self.rail_mode = 0
+        self.rail_width = 186
+        self.show_thumbnails = True
+        self.show_tools = True
+        self.resize_callback = None
         self.parts()
         self.paint()
         self.screen()
@@ -115,8 +121,8 @@ class Studio:
             return action()
         except Exception as error:
             logging.exception('Operation failed')
-            mb.showerror(TITLE, self.t('Operácia zlyhala.', 'Operace selhala.',
-                                        'Operation failed.') + '\n\n' + str(error))
+            premium.error_dialog(self, self.t('Operácia zlyhala', 'Operace selhala',
+                                               'Operation failed'), str(error))
             return None
 
     def parts(self):
@@ -125,10 +131,13 @@ class Studio:
         self.premium = premium.Theme(self)
         frame = ttk.Frame(self.root)
         frame.pack(fill='both', expand=True)
-        self.rail = ttk.Frame(frame, style='Rail.TFrame', width=186, padding=(11, 16))
+        self.rail = ttk.Frame(frame, style='Rail.TFrame', width=self.rail_width, padding=(9, 16))
         self.rail.pack(side='left', fill='y')
         self.rail.pack_propagate(False)
-        workspace = ttk.Frame(frame)
+        self.grip = tk.Frame(frame, width=4, cursor='sb_h_double_arrow')
+        self.grip.pack(side='left', fill='y')
+        self.grip.bind('<B1-Motion>', self.resize_navigation)
+        self.workspace = workspace = ttk.Frame(frame)
         workspace.pack(side='left', fill='both', expand=True)
         self.tools = ttk.Frame(workspace, style='Header.TFrame', padding=(0, 10, 0, 8))
         self.tools.pack(fill='x', padx=17)
@@ -147,6 +156,7 @@ class Studio:
         self.premium.apply()
         p = self.premium.palette
         self.colors = (p['base'], p['panel'], p['ink'], p['accent'])
+        self.grip.configure(bg=p['edge'])
         self.window_chrome(self.root)
 
     def window_chrome(self, window):
@@ -166,11 +176,15 @@ class Studio:
         t = self.t
         for child in self.rail.winfo_children():
             child.destroy()
+        if self.rail_mode == 2:
+            return
+        compact = self.rail_mode == 1
         brand = ttk.Frame(self.rail, style='Rail.TFrame')
         brand.pack(fill='x', pady=(3, 21))
         ttk.Label(brand, image=self.logo, style='Logo.TLabel').pack(side='left', padx=(0, 6))
         title = ttk.Frame(brand, style='Rail.TFrame')
-        title.pack(side='left')
+        if not compact:
+            title.pack(side='left')
         ttk.Label(title, text='WOLF PDF', style='Logo.TLabel').pack(anchor='w')
         ttk.Label(title, text='PTGamingSK', style='RailMeta.TLabel').pack(anchor='w')
         for name, label, action, selected in [
@@ -181,12 +195,40 @@ class Studio:
             button = self.premium.action(self.rail, name, '  '+label, action,
                                          'Primary.TButton' if selected else 'Rail.TButton',
                                          'on_accent' if selected else 'muted')
+            if compact:
+                button.configure(compound='image')
             button.pack(fill='x', pady=2)
-        ttk.Label(self.rail, text=f'WOLF EDITION · {updates.VERSION}', style='RailMeta.TLabel',
-                  padding=(7,6)).pack(side='bottom', anchor='w')
-        self.premium.action(self.rail, 'theme', '  '+t('Prepnúť motív','Přepnout motiv','Switch theme'),
-                            self.theme, 'Rail.TButton', 'muted').pack(side='bottom', fill='x', pady=6)
+        if not compact:
+            ttk.Label(self.rail, text=f'WOLF EDITION · {updates.VERSION}', style='RailMeta.TLabel',
+                      padding=(5, 6)).pack(side='bottom', anchor='w')
+        mode = self.premium.action(self.rail, 'theme', '  '+t('Prepnúť motív','Přepnout motiv','Switch theme'),
+                                    self.theme, 'Rail.TButton', 'muted')
+        if compact:
+            mode.configure(compound='image')
+        mode.pack(side='bottom', fill='x', pady=6)
 
+    def toggle_navigation(self):
+        self.rail_mode = (self.rail_mode + 1) % 3
+        if self.rail_mode == 2:
+            self.rail.pack_forget()
+            self.grip.pack_forget()
+        else:
+            self.rail.configure(width=self.rail_width if self.rail_mode == 0 else 62)
+            if not self.rail.winfo_manager():
+                self.rail.pack(side='left', fill='y', before=self.workspace)
+            if self.rail_mode == 0:
+                self.grip.pack(side='left', fill='y', before=self.workspace)
+            else:
+                self.grip.pack_forget()
+        self.sidebar()
+
+    def resize_navigation(self, event):
+        if self.rail_mode == 0:
+            self.rail_width = min(250, max(160, event.x_root - self.rail.winfo_rootx()))
+            self.rail.configure(width=self.rail_width)
+
+    def settings_menu(self):
+        t = self.t
         self.dropdown(t('Nastavenia','Nastavení','Settings'), [
             ('Slovenčina', lambda: self.set_lang(0)), ('Čeština', lambda: self.set_lang(1)),
             ('English', lambda: self.set_lang(2)),
@@ -195,7 +237,7 @@ class Studio:
             (t('WOLF Update · Skontrolovať','WOLF Update · Zkontrolovat','WOLF Update · Check now'),
              lambda: self.check_updates(True)),
             (t('WOLF Update · História','WOLF Update · Historie','WOLF Update · History'), self.update_history),
-            ('PTGamingSK – WOLF EDITION', lambda: webbrowser.open('https://ptgamingsk.github.io/'))], parent=self.rail)
+            ('PTGamingSK – WOLF EDITION', lambda: webbrowser.open('https://ptgamingsk.github.io/'))])
 
     def button(self, parent, label, action, **pack):
         widget = ttk.Button(parent, text=label, width=0, command=lambda: self.safe(action))
@@ -203,18 +245,22 @@ class Studio:
         return widget
 
     def dropdown(self, label, actions, parent=None):
-        button = ttk.Menubutton(parent or self.tools, text=label, width=0)
-        p = self.premium.palette
-        menu = tk.Menu(button, tearoff=False, bg=p['panel'], fg=p['ink'],
-                       activebackground=p['hover'], activeforeground=p['ink'],
-                       borderwidth=1, font=('Segoe UI', 10))
-        for name, action in actions:
-            menu.add_command(label=name, command=lambda run=action: self.safe(run))
-        button['menu'] = menu
+        button = self.premium.action(parent or self.tools, 'next', '  '+label,
+                                     lambda: premium.menu(self, button, actions), 'Icon.TButton')
+        button.configure(compound='right')
         if parent is None:
             button.pack(side='left', padx=2)
         else:
-            button.pack(side='bottom', fill='x', padx=3, pady=3)
+            button.pack(fill='x', pady=3)
+        return button
+
+    def icon_button(self, parent, icon, label, action, **pack):
+        button = self.premium.action(parent, icon, label, action, 'Icon.TButton')
+        button.configure(compound='image')
+        for event in ('<Enter>', '<FocusIn>'):
+            button.bind(event, lambda _, message=label: self.status.set(message))
+        button.pack(**pack)
+        return button
 
     def toolbar(self):
         t = self.t
@@ -228,39 +274,56 @@ class Studio:
             (t('Office na PDF','Office do PDF','Office to PDF'), self.from_office),
             (t('OCR obrázka','OCR obrázku','Image OCR'), lambda: self.ocr(True))] +
                       (print_actions if self.active else []))
+        self.settings_menu()
+        self.icon_button(self.tools, 'menu', t('Navigačný panel','Navigační panel','Navigation panel'),
+                         self.toggle_navigation, side='right', padx=(4, 0))
         if self.active:
-            self.button(self.tools, t('Uložiť kópiu','Uložit kopii','Save copy'),
-                        self.save_copy, side='left', padx=3)
-            self.button(self.tools, t('Tlačiť', 'Tisknout', 'Print'),
-                        self.print_pdf, side='left', padx=3)
-            self.dropdown(t('Úpravy','Úpravy','Edit'), [
+            for icon, label, action in [
+                ('save', t('Uložiť kópiu','Uložit kopii','Save copy'), self.save_copy),
+                ('print', t('Tlačiť','Tisknout','Print'), self.print_pdf),
+                ('search', t('Hľadať','Hledat','Find'), self.search),
+                ('panel', t('Náhľady strán','Náhledy stránek','Page thumbnails'), self.toggle_thumbnails),
+                ('tools', t('PDF nástroje','PDF nástroje','PDF tools'), self.toggle_tools),
+                ('remove', t('Zavrieť kartu','Zavřít kartu','Close tab'), self.close_tab),
+            ]:
+                self.icon_button(self.tools, icon, label, action, side='left', padx=(4, 0))
+
+    def document_tools(self, panel):
+        t = self.t
+        ttk.Label(panel, text=t('PDF nástroje','PDF nástroje','PDF tools'),
+                  style='Track.TLabel').pack(anchor='w', pady=(3, 9))
+        self.dropdown(t('Úpravy','Úpravy','Edit'), [
                 (name, lambda tool=kind: self.select_mark(tool)) for kind, name in self.mark_names()
             ] + [(t('Späť','Zpět','Undo'), lambda: self.history(-1)),
-                 (t('Znova','Znovu','Redo'), lambda: self.history(1))])
-            self.dropdown(t('Strany','Stránky','Pages'), [
+                 (t('Znova','Znovu','Redo'), lambda: self.history(1))], parent=panel)
+        self.dropdown(t('Strany','Stránky','Pages'), [
                 (t('Otočiť doprava','Otočit doprava','Rotate right'), lambda: self.change(lambda w: w.pages[self.active.index].rotate(90))),
                 (t('Odstrániť stranu','Odstranit stránku','Delete page'), self.remove_page),
                 (t('Presunúť stranu','Přesunout stránku','Move page'), self.move_page),
                 (t('Export vybraných strán','Export vybraných stránek','Export selected pages'), self.extract),
                 (t('Rozdeliť po stranách','Rozdělit po stránkách','Split into individual pages'), self.split),
-                (t('Kompresia bez úpravy obrázkov','Komprese bez úpravy obrázků','Compress without resampling'), lambda: self.change(pdf.compress))])
-            self.dropdown(t('Export','Export','Export'), [
+                (t('Kompresia bez úpravy obrázkov','Komprese bez úpravy obrázků','Compress without resampling'), lambda: self.change(pdf.compress))], parent=panel)
+        self.dropdown(t('Export','Export','Export'), [
                 (t('Aktuálna strana ako PNG','Aktuální stránka jako PNG','Current page as PNG'), self.png),
                 (t('Kopírovať text strany','Kopírovat text stránky','Copy page text'), self.copy),
                 (t('Text dokumentu','Text dokumentu','Document text'), lambda: self.text_export(False)),
                 (t('Word (text)','Word (text)','Word (text)'), lambda: self.text_export(True)),
-                (t('Tlačiť PDF','Tisknout PDF','Print PDF'), self.print_pdf)])
-            self.dropdown(t('Ochrana','Ochrana','Security'), [
+                (t('Tlačiť PDF','Tisknout PDF','Print PDF'), self.print_pdf)], parent=panel)
+        self.dropdown(t('Ochrana','Ochrana','Security'), [
                 (t('Šifrovať kópiu','Šifrovat kopii','Encrypt copy'), self.protect),
-                (t('Odomknúť kópiu','Odemknout kopii','Unlock copy'), self.unlock)])
-            self.button(self.tools, 'OCR', lambda: self.ocr(False), side='left', padx=3)
-            self.button(self.tools, '×', self.close_tab, side='left', padx=3)
+                (t('Odomknúť kópiu','Odemknout kopii','Unlock copy'), self.unlock)], parent=panel)
+        self.premium.action(panel, 'scan', '  OCR', lambda: self.ocr(False)).pack(fill='x', pady=(9,3))
+        self.premium.action(panel, 'bookmark', '  '+t('Záložky','Záložky','Bookmarks'),
+                            self.bookmarks).pack(fill='x', pady=3)
 
     def screen(self):
         selected = self.tabs_ui.select()
         self.active = self.tabs.get(selected)
         self.tabs_ui.tab(self.home, text=self.t('Domov','Domů','Home'))
         self.mark = None
+        if self.resize_callback is not None:
+            self.root.after_cancel(self.resize_callback)
+            self.resize_callback = None
         for child in self.body.winfo_children():
             child.destroy()
         if self.document:
@@ -292,21 +355,38 @@ class Studio:
         self.document = pdf.pdfium.PdfDocument(self.active.path, password=self.active.password or None)
         controls = ttk.Frame(self.body)
         controls.pack(fill='x', pady=(0, 8))
-        self.button(controls, '‹', lambda: self.go(self.active.index - 1), side='left')
-        self.button(controls, '›', lambda: self.go(self.active.index + 1), side='left')
+        self.icon_button(controls, 'previous', t('Predošlá strana','Předchozí stránka','Previous page'),
+                         lambda: self.go(self.active.index - 1), side='left')
+        self.icon_button(controls, 'next', t('Ďalšia strana','Další stránka','Next page'),
+                         lambda: self.go(self.active.index + 1), side='left', padx=3)
         self.page_prompt = tk.StringVar()
-        page_entry = ttk.Entry(controls, width=6, textvariable=self.page_prompt)
-        page_entry.pack(side='left', padx=5)
+        page_entry = ttk.Entry(controls, width=5, textvariable=self.page_prompt)
+        page_entry.pack(side='left', padx=4)
         page_entry.bind('<Return>', lambda _: self.safe(lambda: self.go(int(self.page_prompt.get()) - 1)))
-        ttk.Label(controls, text=f'/ {len(self.document)}').pack(side='left', padx=5)
-        self.button(controls, '−', lambda: self.zoom(1/1.2), side='left')
-        self.button(controls, '+', lambda: self.zoom(1.2), side='left')
-        self.button(controls, t('Prispôsobiť','Přizpůsobit','Fit width'), self.fit, side='left', padx=5)
-        self.button(controls, t('Záložky','Záložky','Bookmarks'), self.bookmarks, side='left', padx=3)
-        self.button(controls, t('Náhľady','Náhledy','Thumbnails'), self.thumbnails, side='left', padx=3)
-        self.button(controls, t('Hľadať','Hledat','Find'), self.search, side='right')
-        area = ttk.Frame(self.body)
-        area.pack(fill='both', expand=True)
+        ttk.Label(controls, text=f'/ {len(self.document)}', style='Muted.TLabel').pack(side='left', padx=(0, 10))
+        self.zoom_label = tk.StringVar()
+        self.icon_button(controls, 'zoom-out', t('Oddialiť','Oddálit','Zoom out'),
+                         lambda: self.zoom(1/1.2), side='left')
+        ttk.Label(controls, textvariable=self.zoom_label, width=6, anchor='center').pack(side='left')
+        self.icon_button(controls, 'zoom-in', t('Priblížiť','Přiblížit','Zoom in'),
+                         lambda: self.zoom(1.2), side='left')
+        self.icon_button(controls, 'fit', t('Prispôsobiť šírke','Přizpůsobit šířce','Fit width'),
+                         self.fit, side='left', padx=6)
+
+        self.docks = ttk.Frame(self.body)
+        self.docks.pack(fill='both', expand=True)
+        self.thumbnail_panel = ttk.Frame(self.docks, style='Rail.TFrame', width=117, padding=7)
+        self.thumbnail_panel.pack_propagate(False)
+        self.tool_panel = ttk.Frame(self.docks, style='Rail.TFrame', width=153, padding=10)
+        self.tool_panel.pack_propagate(False)
+        self.document_tools(self.tool_panel)
+        self.build_thumbnails()
+        area = self.page_area = ttk.Frame(self.docks)
+        if self.show_thumbnails:
+            self.thumbnail_panel.pack(side='left', fill='y', padx=(0, 8))
+        if self.show_tools:
+            self.tool_panel.pack(side='right', fill='y', padx=(8, 0))
+        area.pack(side='left', fill='both', expand=True)
         vertical = ttk.Scrollbar(area, style='Vertical.Wolf.TScrollbar')
         vertical.pack(side='right', fill='y')
         horizontal = ttk.Scrollbar(area, orient='horizontal', style='Horizontal.Wolf.TScrollbar')
@@ -324,34 +404,78 @@ class Studio:
         self.canvas.bind('<Button-5>', lambda _: self.canvas.yview_scroll(3, 'units'))
         self.body.update_idletasks()
         self.go(self.active.index)
+        self.canvas.bind('<Configure>', self.queue_viewport)
 
-    def go(self, index):
+    def queue_viewport(self, event):
+        if self.resize_callback is not None:
+            self.root.after_cancel(self.resize_callback)
+        self.resize_callback = self.root.after(80, lambda: self.safe(self.reflow_viewport))
+
+    def reflow_viewport(self):
+        self.resize_callback = None
+        if not self.active or not self.document or self.mark:
+            return
+        if self.active.fit_width:
+            self.go(self.active.index, keep_scroll=True)
+        else:
+            self.place_page()
+
+    def toggle_thumbnails(self):
+        self.show_thumbnails = not self.show_thumbnails
+        if self.show_thumbnails:
+            self.thumbnail_panel.pack(side='left', fill='y', before=self.page_area, padx=(0, 8))
+            self.refresh_thumbnails()
+        else:
+            self.thumbnail_panel.pack_forget()
+
+    def toggle_tools(self):
+        self.show_tools = not self.show_tools
+        if self.show_tools:
+            self.tool_panel.pack(side='right', fill='y', before=self.page_area, padx=(8, 0))
+        else:
+            self.tool_panel.pack_forget()
+
+    def go(self, index, keep_scroll=False):
         if not self.document or not len(self.document):
             return
         tab = self.active
         tab.index = min(max(index, 0), len(self.document)-1)
         self.page_prompt.set(str(tab.index + 1))
-        self.canvas.delete('all')
-        with pdf.render(self.document, tab.index, int(850 * tab.zoom)) as image:
+        scroll = self.canvas.yview()[0] if keep_scroll else 0
+        page_width, _ = winprint.page_size(self.document, tab.index)
+        baseline = page_width * 96 / 72
+        if tab.fit_width:
+            tab.zoom = max(.1, min(4, (self.canvas.winfo_width() - 32) / baseline))
+        with pdf.render(self.document, tab.index, max(1, round(baseline * tab.zoom))) as image:
             self.size = image.size
             self.preview = ImageTk.PhotoImage(image)
-        self.offset = max(16, (self.canvas.winfo_width() - self.size[0]) // 2), 16
-        self.canvas.create_image(*self.offset, image=self.preview, anchor='nw')
-        self.canvas.configure(scrollregion=(0, 0, self.offset[0] + self.size[0]+16, self.size[1]+32))
-        self.canvas.yview_moveto(0)
-        self.canvas.xview_moveto(0)
+        self.zoom_label.set(f'{round(100 * self.size[0] / baseline)}%')
+        self.place_page()
+        self.canvas.yview_moveto(scroll)
+        if not keep_scroll:
+            self.canvas.xview_moveto(0)
+        if self.show_thumbnails:
+            self.refresh_thumbnails()
         prefix = '●  ' if tab.dirty else ''
         self.status.set(f'{prefix}{tab.name}   ·   {tab.index+1} / {len(self.document)}')
+
+    def place_page(self):
+        self.canvas.delete('page')
+        self.offset = max(16, (self.canvas.winfo_width() - self.size[0]) // 2), 16
+        self.canvas.create_image(*self.offset, image=self.preview, anchor='nw', tags='page')
+        self.canvas.tag_lower('page')
+        self.canvas.configure(scrollregion=(0, 0, self.offset[0] + self.size[0]+16, self.size[1]+32))
 
     def scroll(self, event):
         self.canvas.yview_scroll(-3 if event.delta > 0 else 3, 'units')
 
     def fit(self):
-        self.active.zoom = max(.25, min(4, (self.canvas.winfo_width() - 32) / 850))
+        self.active.fit_width = True
         self.go(self.active.index)
 
     def zoom(self, scale):
-        self.active.zoom = min(4, max(.25, self.active.zoom * scale))
+        self.active.fit_width = False
+        self.active.zoom = min(4, max(.1, self.active.zoom * scale))
         self.go(self.active.index)
 
     def temp(self):
@@ -682,43 +806,57 @@ class Studio:
         else:
             mb.showinfo(TITLE, self.t('PDF nemá záložky.','PDF nemá záložky.','No PDF bookmarks.'))
 
-    def thumbnails(self):
-        window = tk.Toplevel(self.root)
-        self.window_chrome(window)
-        window.title(self.t('Náhľady','Náhledy','Thumbnails'))
-        window.transient(self.root)
-        window.grab_set()
-        container = ttk.Frame(window, padding=14)
-        container.pack()
-        previews = ttk.Frame(container)
-        previews.pack()
-        row = ttk.Frame(container)
-        row.pack(pady=(12, 0))
-        photos = []
+    def build_thumbnails(self):
+        panel = self.thumbnail_panel
+        t = self.t
+        ttk.Label(panel, text=t('Strany','Stránky','Pages'), style='Track.TLabel').pack(anchor='w')
+        nav = ttk.Frame(panel, style='Rail.TFrame')
+        nav.pack(side='bottom', fill='x')
+        self.icon_button(nav, 'previous', t('Predošlé náhľady','Předchozí náhledy','Previous thumbnails'),
+                         lambda: self.go(self.thumbnail_start-1), side='left')
+        self.icon_button(nav, 'next', t('Ďalšie náhľady','Další náhledy','Next thumbnails'),
+                         lambda: self.go(self.thumbnail_stop), side='right')
+        canvas = tk.Canvas(panel, bg=self.premium.palette['rail'], highlightthickness=0)
+        scroll = ttk.Scrollbar(panel, orient='vertical', style='Vertical.Wolf.TScrollbar', command=canvas.yview)
+        scroll.pack(side='right', fill='y')
+        canvas.pack(fill='both', expand=True, pady=5)
+        canvas.configure(yscrollcommand=scroll.set)
+        self.thumbnail_rows = rows = ttk.Frame(canvas, style='Rail.TFrame')
+        frame = canvas.create_window(0, 0, window=rows, anchor='nw')
+        canvas.bind('<Configure>', lambda e: canvas.itemconfigure(frame, width=e.width))
+        rows.bind('<Configure>', lambda _: canvas.configure(scrollregion=canvas.bbox('all')))
+        self.thumbnail_canvas = canvas
+        self.thumbnail_start = -1
+        self.thumbnail_stop = 0
+        self.thumbnail_items = {}
 
-        def batch(start):
-            photos.clear()
-            for child in previews.winfo_children():
-                child.destroy()
-            for index in range(start, min(start + 6, len(self.document))):
-                with pdf.render(self.document, index, wanted=120) as page:
-                    page.thumbnail((120, 150))
-                    photos.append(ImageTk.PhotoImage(page))
-
-                def go(target=index):
-                    window.destroy()
-                    self.go(target)
-
-                ttk.Button(previews, image=photos[-1], text=str(index+1), compound='top',
-                           command=lambda run=go: self.safe(run)).grid(
-                               row=(index-start)//3, column=(index-start)%3, padx=4, pady=4)
-            previous['command'] = lambda: self.safe(lambda: batch(max(0, start-6)))
-            following['command'] = lambda: self.safe(lambda: batch(
-                start+6 if start+6 < len(self.document) else start))
-
-        previous = self.button(row, '‹', lambda: None, side='left')
-        following = self.button(row, '›', lambda: None, side='left')
-        batch(self.active.index // 6 * 6)
+    def refresh_thumbnails(self):
+        index = self.active.index
+        start = index // 6 * 6
+        if start != self.thumbnail_start:
+            self.thumbnail_start = start
+            self.thumbnail_stop = min(start + 6, len(self.document))
+            for item in self.thumbnail_items.values():
+                item.destroy()
+            self.thumbnail_items.clear()
+            for page_index in range(start, self.thumbnail_stop):
+                with pdf.render(self.document, page_index, wanted=73) as picture:
+                    picture.thumbnail((73, 92))
+                    photo = ImageTk.PhotoImage(picture, master=self.root)
+                button = ttk.Button(self.thumbnail_rows, text=str(page_index+1), image=photo, compound='top',
+                                    command=lambda page=page_index: self.safe(lambda: self.go(page)),
+                                    width=0)
+                button.image = photo
+                button.pack(fill='x', pady=(0, 4))
+                self.thumbnail_items[page_index] = button
+            self.thumbnail_canvas.yview_moveto(0)
+        for page_index, button in self.thumbnail_items.items():
+            button.configure(style='Primary.TButton' if page_index == index else 'TButton')
+        self.thumbnail_rows.update_idletasks()
+        current = self.thumbnail_items[index]
+        view = self.thumbnail_canvas
+        if current.winfo_y() < view.canvasy(0) or current.winfo_y() + current.winfo_height() > view.canvasy(view.winfo_height()):
+            view.yview_moveto(current.winfo_y() / max(1, self.thumbnail_rows.winfo_height()))
 
     def permission(self, permission):
         reader = pdf.read(self.active.path, self.active.password)
@@ -902,7 +1040,16 @@ def capture_workspace(root, studio):
     studio.recent = [str(file) for file in files]
     studio.persist()
     studio.screen()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.1-Domov.png')
+    capture_window(root, 'WOLF-PDF-Studio-1.1.2-Domov.png')
+    studio.theme()
+    capture_window(root, 'WOLF-PDF-Studio-1.1.2-Svetly.png')
+    studio.theme()
+    studio.toggle_navigation()
+    assert studio.rail_mode == 1
+    studio.toggle_navigation()
+    assert studio.rail_mode == 2 and not studio.rail.winfo_manager()
+    studio.toggle_navigation()
+    assert studio.rail_mode == 0 and studio.rail.winfo_manager()
     studio.forget_recent(str(files[1]))
     assert files[1].is_file()
     assert json.loads(CONFIG.read_text(encoding='utf-8'))['recent'] == [str(files[0])]
@@ -926,7 +1073,14 @@ def desktop_smoke(root, studio):
     if os.environ.get('WOLF_UI_CAPTURES'):
         studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .26)], 'Náhľad pracovného priestoru'))
         studio.fit()
-        capture_window(root, 'WOLF-PDF-Studio-1.1.1-Dokument.png')
+        capture_window(root, 'WOLF-PDF-Studio-1.1.2-Dokument.png')
+        assert studio.zoom_label.get().endswith('%') and 0 in studio.thumbnail_items
+        studio.toggle_tools()
+        assert not studio.tool_panel.winfo_manager()
+        studio.toggle_tools()
+        studio.toggle_thumbnails()
+        assert not studio.thumbnail_panel.winfo_manager()
+        studio.toggle_thumbnails()
         studio.history(-1)
     if sys.platform == 'win32':
         from contextlib import nullcontext
@@ -940,7 +1094,7 @@ def desktop_smoke(root, studio):
                     opened.append(child.title())
                     if os.environ.get('WOLF_UI_CAPTURES'):
                         # The preview has entered its modal loop after rendering.
-                        capture_window(child, 'WOLF-PDF-Studio-1.1.1-Tlac.png')
+                        capture_window(child, 'WOLF-PDF-Studio-1.1.2-Tlac.png')
                     child.destroy()
 
         with patch.object(winprint, 'choose_printer', return_value=nullcontext(1)), \

@@ -1,4 +1,4 @@
-# WOLF PDF Studio 1.1.1 – PREMIUM REDESIGN
+# WOLF PDF Studio 1.1.2 – PROFESSIONAL UI
 
 Desktopový projekt pre Windows 11 x64. Vývojár **PTGamingSK – WOLF EDITION**.  
 [Web PTGamingSK](https://ptgamingsk.github.io/)
@@ -92,3 +92,9 @@ Distribúcia používa pypdf (BSD-3-Clause), pypdfium2/PDFium (Apache-2.0, BSD-3
 - [Licencia pypdf](https://pypi.org/project/pypdf/6.21.4/)
 - [Licencie a podmienky pypdfium2](https://github.com/pypdfium2-team/pypdfium2#licensing)
 - [Windows distribúcia a Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path)
+
+## Rozhranie 1.1.2
+
+Panel dokumentu má samostatné náhľady strán, pravý panel nástrojov a ukazovateľ priblíženia. Ikona navigácie prepína medzi plnou šírkou, ikonami a skrytým panelom. Za deliacu čiaru rozbaleného panela sa dá potiahnuť. Ikony v hornom paneli samostatne prepínajú náhľady a nástroje. Režim prispôsobenia šírke reaguje na zmenu veľkosti okna. SVG symboly sú v `assets/tools.svg` a rasterizujú sa pre existujúci Tk/ttk.
+
+PySide6 je technicky použiteľný, ale prechod by zasiahol prepojenie kariet, anotácií, klávesových skratiek, drag and drop, náhľadu tlače a balenia. Pre 1.1.2 zostáva Tk/ttk. Prípadná distribúcia PySide6 by vyžadovala skontrolovať licenciu každého použitého modulu. Pri LGPLv3 treba riešiť licenčné oznámenia, zdrojový kód zahrnutých knižníc a možnosť ich výmeny, alebo zvoliť vhodnú komerčnú licenciu. [Qt for Python](https://doc.qt.io/qtforpython-6/)

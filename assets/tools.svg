@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <symbol id="home" viewBox="0 0 24 24">
+    <polyline points="3,11 12,3 21,11" />
+    <polyline points="5,9 5,21 10,21 10,15 14,15 14,21 19,21 19,9" />
+  </symbol>
+  <symbol id="folder" viewBox="0 0 24 24">
+    <polyline points="3,19 3,6 10,6 12,9 21,9 21,19 3,19" />
+  </symbol>
+  <symbol id="file" viewBox="0 0 24 24">
+    <polyline points="6,3 14,3 19,8 19,21 6,21 6,3" />
+    <polyline points="14,3 14,8 19,8" />
+    <polyline points="9,14 16,14" />
+    <polyline points="9,17 16,17" />
+  </symbol>
+  <symbol id="merge" viewBox="0 0 24 24">
+    <polyline points="3,5 7,5 16,18 21,18" />
+    <polyline points="17,14 21,18 17,22" />
+    <polyline points="3,19 7,19 10,15" />
+    <polyline points="13,10 16,6 21,6" />
+    <polyline points="17,2 21,6 17,10" />
+  </symbol>
+  <symbol id="image" viewBox="0 0 24 24">
+    <polyline points="3,4 21,4 21,20 3,20 3,4" />
+    <polyline points="4,18 9,12 13,16 16,12 20,16" />
+    <polyline points="15,8 17,8" />
+  </symbol>
+  <symbol id="scan" viewBox="0 0 24 24">
+    <polyline points="3,8 3,3 8,3" />
+    <polyline points="16,3 21,3 21,8" />
+    <polyline points="21,16 21,21 16,21" />
+    <polyline points="8,21 3,21 3,16" />
+    <polyline points="7,9 17,9" />
+    <polyline points="7,12 17,12" />
+    <polyline points="7,15 14,15" />
+  </symbol>
+  <symbol id="drop" viewBox="0 0 24 24">
+    <polyline points="12,3 12,15" />
+    <polyline points="7,10 12,15 17,10" />
+    <polyline points="4,15 4,21 20,21 20,15" />
+  </symbol>
+  <symbol id="remove" viewBox="0 0 24 24">
+    <polyline points="6,6 18,18" />
+    <polyline points="18,6 6,18" />
+  </symbol>
+  <symbol id="theme" viewBox="0 0 24 24">
+    <polyline points="18,3 14,3 9,7 8,12 11,17 16,18 21,15 20,19 16,22 10,22 5,19 2,14 3,9 8,4 13,2 18,3" />
+  </symbol>
+  <symbol id="menu" viewBox="0 0 24 24">
+    <polyline points="4,6 20,6" />
+    <polyline points="4,12 20,12" />
+    <polyline points="4,18 20,18" />
+  </symbol>
+  <symbol id="panel" viewBox="0 0 24 24">
+    <polyline points="3,4 21,4 21,20 3,20 3,4" />
+    <polyline points="9,4 9,20" />
+  </symbol>
+  <symbol id="tools" viewBox="0 0 24 24">
+    <polyline points="3,4 21,4 21,20 3,20 3,4" />
+    <polyline points="15,4 15,20" />
+  </symbol>
+  <symbol id="print" viewBox="0 0 24 24">
+    <polyline points="7,8 7,3 17,3 17,8" />
+    <polyline points="6,17 3,17 3,8 21,8 21,17 18,17" />
+    <polyline points="7,14 17,14 17,21 7,21 7,14" />
+    <polyline points="17,11 18,11" />
+  </symbol>
+  <symbol id="save" viewBox="0 0 24 24">
+    <polyline points="4,3 17,3 21,7 21,21 4,21 4,3" />
+    <polyline points="8,3 8,9 16,9 16,3" />
+    <polyline points="8,21 8,14 17,14 17,21" />
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <polyline points="17,10 16,6 12,4 8,4 4,8 4,12 8,16 12,16 16,13 17,10" />
+    <polyline points="15,15 21,21" />
+  </symbol>
+  <symbol id="previous" viewBox="0 0 24 24">
+    <polyline points="15,5 8,12 15,19" />
+  </symbol>
+  <symbol id="next" viewBox="0 0 24 24">
+    <polyline points="9,5 16,12 9,19" />
+  </symbol>
+  <symbol id="zoom-in" viewBox="0 0 24 24">
+    <polyline points="5,12 19,12" />
+    <polyline points="12,5 12,19" />
+  </symbol>
+  <symbol id="zoom-out" viewBox="0 0 24 24">
+    <polyline points="5,12 19,12" />
+  </symbol>
+  <symbol id="fit" viewBox="0 0 24 24">
+    <polyline points="8,4 4,4 4,8" />
+    <polyline points="16,4 20,4 20,8" />
+    <polyline points="4,16 4,20 8,20" />
+    <polyline points="20,16 20,20 16,20" />
+  </symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24">
+    <polyline points="6,3 18,3 18,21 12,16 6,21 6,3" />
+  </symbol>
+  <symbol id="width" viewBox="0 0 24 24">
+    <polyline points="4,5 4,19" />
+    <polyline points="20,5 20,19" />
+    <polyline points="5,12 19,12" />
+    <polyline points="8,9 5,12 8,15" />
+    <polyline points="16,9 19,12 16,15" />
+  </symbol>
+</svg>

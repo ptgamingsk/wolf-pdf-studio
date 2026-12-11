@@ -1,5 +1,6 @@
 """WOLF EDITION desktop theme, vector icons, and home workspace."""
 from pathlib import Path
+from xml.etree import ElementTree
 import tkinter as tk
 from tkinter import ttk
 
@@ -19,18 +20,7 @@ LIGHT = {
     'hero': '#dceee0', 'art': '#c4dfc8', 'paper': '#dce4de',
 }
 
-# Coordinates describe scalable line artwork on a 24 × 24 grid.
-ICONS = {
-    'home': [[(3,11),(12,3),(21,11)], [(5,9),(5,21),(10,21),(10,15),(14,15),(14,21),(19,21),(19,9)]],
-    'folder': [[(3,19),(3,6),(10,6),(12,9),(21,9),(21,19),(3,19)]],
-    'file': [[(6,3),(14,3),(19,8),(19,21),(6,21),(6,3)], [(14,3),(14,8),(19,8)], [(9,14),(16,14)], [(9,17),(16,17)]],
-    'merge': [[(3,5),(7,5),(16,18),(21,18)], [(17,14),(21,18),(17,22)], [(3,19),(7,19),(10,15)], [(13,10),(16,6),(21,6)], [(17,2),(21,6),(17,10)]],
-    'image': [[(3,4),(21,4),(21,20),(3,20),(3,4)], [(4,18),(9,12),(13,16),(16,12),(20,16)], [(15,8),(17,8)]],
-    'scan': [[(3,8),(3,3),(8,3)], [(16,3),(21,3),(21,8)], [(21,16),(21,21),(16,21)], [(8,21),(3,21),(3,16)], [(7,9),(17,9)], [(7,12),(17,12)], [(7,15),(14,15)]],
-    'drop': [[(12,3),(12,15)], [(7,10),(12,15),(17,10)], [(4,15),(4,21),(20,21),(20,15)]],
-    'remove': [[(6,6),(18,18)], [(18,6),(6,18)]],
-    'theme': [[(18,3),(14,3),(9,7),(8,12),(11,17),(16,18),(21,15),(20,19),(16,22),(10,22),(5,19),(2,14),(3,9),(8,4),(13,2),(18,3)]],
-}
+SVG = "{http://www.w3.org/2000/svg}"
 
 
 class Theme:
@@ -40,14 +30,21 @@ class Theme:
         self.tiles = {}
         self.icons = {}
         self.elements = set()
+        catalog = ElementTree.parse(studio.asset_dir / "tools.svg").getroot()
+        self.vectors = {node.attrib["id"]: node for node in catalog.findall(SVG + "symbol")}
 
     def icon(self, name, tone='accent', size=22):
         key = (name, self.palette[tone], size)
         if key not in self.icons:
             art = Image.new('RGBA', (96, 96))
             pen = ImageDraw.Draw(art)
-            for path in ICONS[name]:
-                pen.line([(x*4, y*4) for x, y in path], fill=key[1], width=7, joint='curve')
+            symbol = self.vectors[name]
+            for line in symbol.findall(SVG + "polyline"):
+                coordinates = [tuple(int(value)*4 for value in point.split(','))
+                               for point in line.attrib['points'].split()]
+                pen.line(coordinates, fill=key[1], width=7, joint='curve')
+                for x, y in (coordinates[0], coordinates[-1]):
+                    pen.ellipse((x-3, y-3, x+3, y+3), fill=key[1])
             self.icons[key] = ImageTk.PhotoImage(art.resize((size, size), Image.Resampling.LANCZOS),
                                                  master=self.studio.root)
         return self.icons[key]
@@ -87,6 +84,7 @@ class Theme:
         font = ('Segoe UI', 10)
         s.configure('.', background=p['base'], foreground=p['ink'], font=font)
         s.configure('Rail.TFrame', background=p['rail'])
+        s.configure('Track.TLabel', background=p['rail'], foreground=p['muted'], font=('Segoe UI', 9))
         s.configure('Header.TFrame', background=p['base'])
         s.configure('Panel.TFrame', background=p['panel'])
         for name, size, tone, surface, weight in [
@@ -97,6 +95,7 @@ class Theme:
             s.configure(name+'.TLabel', background=p[surface], foreground=p[tone],
                         font=('Segoe UI', size, weight))
         self.button('TButton', p['panel'], p['hover'], p['edge'], p['ink'], (11,7), font)
+        self.button('Icon.TButton', p['panel'], p['hover'], p['edge'], p['ink'], (6,4), font)
         self.button('Primary.TButton', p['accent'], p['primary_hover'], p['accent'],
                     p['on_accent'], (17,9), ('Segoe UI', 11, 'bold'))
         self.button('Rail.TButton', p['rail'], p['hover'], p['rail'], p['ink'], (12,9), font)
@@ -110,7 +109,7 @@ class Theme:
                     lightcolor=p['base'], darkcolor=p['base'], bordercolor=p['base'])
         s.configure('TNotebook.Tab', lightcolor=p['base'], darkcolor=p['base'],
                     bordercolor=p['base'])
-        s.configure('TNotebook.Tab', background=p['rail'], borderwidth=0, padding=(13,7))
+        s.configure('TNotebook.Tab', background=p['rail'], borderwidth=0, padding=(14,6), font=('Segoe UI', 10, 'bold'))
         s.map('TNotebook.Tab', background=[('selected',p['panel']), ('active',p['hover'])],
               foreground=[('selected',p['accent'])])
         for name in ('TEntry','TSpinbox','TCombobox'):
@@ -132,8 +131,9 @@ class Theme:
         self.studio.root.configure(bg=p['base'])
 
     def action(self, parent, name, label, callback, style='TButton', tone='accent'):
-        return ttk.Button(parent, text=label, image=self.icon(name, tone),
-                          compound='left', width=0, style=style, command=lambda: self.studio.safe(callback))
+        button = ttk.Button(parent, text=label, image=self.icon(name, tone),
+                            compound='left', width=0, style=style, command=lambda: self.studio.safe(callback))
+        return button
 
 
 def home(studio):
@@ -268,3 +268,72 @@ def history(parent, studio, theme):
         remove.pack(side='right', padx=(5,1))
         for widget in (line, open_doc, remove):
             widget.bind('<MouseWheel>', lambda event: canvas.yview_scroll(-1 if event.delta > 0 else 1, 'units'))
+
+
+def menu(studio, anchor, actions):
+    """Keyboard-operable themed popup for command groups."""
+    root = studio.root
+    popup = tk.Toplevel(root)
+    popup.withdraw()
+    popup.overrideredirect(True)
+    popup.transient(root)
+    popup.configure(bg=studio.premium.palette['edge'])
+    container = ttk.Frame(popup, style='Panel.TFrame', padding=6)
+    container.pack(fill='both', expand=True, padx=1, pady=1)
+    commands = []
+
+    def invoke(action):
+        popup.destroy()
+        studio.safe(action)
+
+    def shift(event, amount):
+        current = commands.index(event.widget) if event.widget in commands else 0
+        commands[(current + amount) % len(commands)].focus_set()
+        return 'break'
+
+    for label, action in actions:
+        button = ttk.Button(container, text=label, style='Recent.TButton', width=0,
+                            command=lambda run=action: invoke(run))
+        button.pack(fill='x', pady=1)
+        button.bind('<Return>', lambda _, widget=button: widget.invoke())
+        commands.append(button)
+    popup.bind('<Down>', lambda event: shift(event, 1))
+    popup.bind('<Up>', lambda event: shift(event, -1))
+    popup.bind('<Escape>', lambda _: popup.destroy())
+
+    def dismiss_outside(event):
+        if not (popup.winfo_rootx() <= event.x_root < popup.winfo_rootx() + popup.winfo_width()
+                and popup.winfo_rooty() <= event.y_root < popup.winfo_rooty() + popup.winfo_height()):
+            popup.destroy()
+    popup.bind('<ButtonPress-1>', dismiss_outside)
+    popup.update_idletasks()
+    x = min(anchor.winfo_rootx(), root.winfo_screenwidth() - popup.winfo_reqwidth() - 8)
+    below = anchor.winfo_rooty() + anchor.winfo_height() + 4
+    height = popup.winfo_reqheight()
+    y = below if below + height < root.winfo_screenheight() - 30 else anchor.winfo_rooty() - height - 4
+    popup.geometry(f'+{max(x,0)}+{max(y,0)}')
+    popup.deiconify()
+    popup.wait_visibility()
+    popup.grab_set()
+    commands[0].focus_set()
+
+
+def error_dialog(studio, heading, message):
+    root = studio.root
+    window = tk.Toplevel(root)
+    window.title('WOLF PDF Studio')
+    window.transient(root)
+    studio.window_chrome(window)
+    window.resizable(False, False)
+    content = ttk.Frame(window, padding=19)
+    content.pack(fill='both', expand=True)
+    ttk.Label(content, text=heading, style='Section.TLabel').pack(anchor='w')
+    ttk.Label(content, text=message or heading, style='Muted.TLabel',
+              wraplength=430, justify='left').pack(anchor='w', pady=(8,18))
+    button = ttk.Button(content, text='OK', style='Primary.TButton', width=0, command=window.destroy)
+    button.pack(anchor='e')
+    window.bind('<Escape>', lambda _: window.destroy())
+    window.bind('<Return>', lambda _: window.destroy())
+    window.grab_set()
+    button.focus_set()
+    root.wait_window(window)
