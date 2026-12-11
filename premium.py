@@ -95,6 +95,8 @@ class Theme:
             s.configure(name+'.TLabel', background=p[surface], foreground=p[tone],
                         font=('Segoe UI', size, weight))
         self.button('TButton', p['panel'], p['hover'], p['edge'], p['ink'], (11,7), font)
+        self.button('Thumb.TButton', p['panel'], p['hover'], p['edge'], p['ink'], (3,4), font)
+        self.button('SelectedThumb.TButton', p['hover'], p['art'], p['accent'], p['accent'], (3,4), font)
         self.button('Icon.TButton', p['panel'], p['hover'], p['edge'], p['ink'], (6,4), font)
         self.button('Primary.TButton', p['accent'], p['primary_hover'], p['accent'],
                     p['on_accent'], (17,9), ('Segoe UI', 11, 'bold'))

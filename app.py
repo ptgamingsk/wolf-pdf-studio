@@ -851,7 +851,7 @@ class Studio:
                 self.thumbnail_items[page_index] = button
             self.thumbnail_canvas.yview_moveto(0)
         for page_index, button in self.thumbnail_items.items():
-            button.configure(style='Primary.TButton' if page_index == index else 'TButton')
+            button.configure(style='SelectedThumb.TButton' if page_index == index else 'Thumb.TButton')
         self.thumbnail_rows.update_idletasks()
         current = self.thumbnail_items[index]
         view = self.thumbnail_canvas
@@ -1014,7 +1014,7 @@ class Studio:
         self.root.after(100, poll)
 
 
-def capture_window(window, name):
+def capture_window(window, name, minimum=(400, 300)):
     import ctypes as c
     from ctypes import wintypes as w
     from PIL import ImageGrab
@@ -1025,7 +1025,7 @@ def capture_window(window, name):
     ancestor.restype = w.HWND
     handle = ancestor(window.winfo_id(), 2)
     with ImageGrab.grab(window=handle) as picture:
-        if picture.width < 400 or picture.height < 300 or all(
+        if picture.width < minimum[0] or picture.height < minimum[1] or all(
                 low == high for low, high in picture.getextrema()):
             raise RuntimeError(f'Invalid screenshot: {name}')
         picture.save(Path(os.environ['WOLF_UI_CAPTURES']) / name)
@@ -1074,6 +1074,15 @@ def desktop_smoke(root, studio):
         studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .26)], 'Náhľad pracovného priestoru'))
         studio.fit()
         capture_window(root, 'WOLF-PDF-Studio-1.1.2-Dokument.png')
+        settings = next(child for child in studio.tools.winfo_children()
+                        if isinstance(child, ttk.Button) and 'Nastavenia' in child.cget('text'))
+        settings.invoke()
+        menu_window = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))
+        try:
+            assert menu_window.grab_current() == menu_window
+            capture_window(menu_window, 'WOLF-PDF-Studio-1.1.2-Menu.png', minimum=(150, 100))
+        finally:
+            menu_window.destroy()
         assert studio.zoom_label.get().endswith('%') and 0 in studio.thumbnail_items
         studio.toggle_tools()
         assert not studio.tool_panel.winfo_manager()
