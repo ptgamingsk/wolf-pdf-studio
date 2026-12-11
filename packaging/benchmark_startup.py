@@ -37,7 +37,7 @@ import json
         ('    splash = splash_screen(root, ASSETS / ', 'Tk and native TkDND initialized'),
         ('    studio = Studio(root)\n', 'splash submitted'),
         ('        self.parts()\n', 'profile read, base geometry and app icon'),
-        ('        self.paint()\n', 'widget shells and theme catalog'),
+        ('        self.paint()\n        self.screen()\n        root.protocol', 'widget shells and theme catalog'),
         ('        self.screen()\n        root.protocol', 'theme styles and image tiles'),
         ("        root.protocol('WM_DELETE_WINDOW', self.exit)\n", 'home widgets and icons'),
         ('    present(root, splash)\n', 'bindings and native drop registration'),
