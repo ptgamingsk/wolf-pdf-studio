@@ -25,11 +25,14 @@ def splash_screen(root, logo):
 
 
 def present(root, splash):
-    # Finish geometry while withdrawn and map the completed window directly.
-    # A temporary alpha layer causes a slow synchronous map on Windows.
+    # Leave input dispatch to mainloop instead of synchronously draining
+    # layout, paint and window-manager events with a nested update().
     root.update_idletasks()
+
+    def hide_splash():
+        if splash:
+            splash.withdraw()
+            root.after(250, splash.destroy)
+
     root.deiconify()
-    root.update_idletasks()
-    if splash:
-        splash.destroy()
-    root.update()
+    root.after_idle(hide_splash)

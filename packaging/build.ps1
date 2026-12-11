@@ -35,7 +35,11 @@ if ($env:RUNNER_TEMP) { $smokeLog = Join-Path $env:RUNNER_TEMP "wolf-pdf-smoke.t
 if (!$env:RUNNER_TEMP) { $smokeLog = Join-Path $env:TEMP "wolf-pdf-smoke.txt" }
 function Test-WolfLaunch([string]$path) {
     Remove-Item $smokeLog -ErrorAction SilentlyContinue
-    $process = Start-Process $path -ArgumentList "--smoke-ui" -PassThru
+    $info = [System.Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = (Resolve-Path -LiteralPath $path).Path
+    $info.UseShellExecute = $false
+    $info.ArgumentList.Add('--smoke-ui')
+    $process = [System.Diagnostics.Process]::Start($info)
     if (!$process.WaitForExit(45000)) {
         $process.Kill()
         throw "Desktop smoke test timed out at $path."
@@ -72,7 +76,7 @@ $installer = "release/WOLF-PDF-Studio-Setup-x64.exe"
 Sign-Wolf $installer
 
 if ($env:GITHUB_ACTIONS -eq 'true') {
-    $isolatedInstall = Join-Path $env:RUNNER_TEMP "WOLF-PDF-Install-Test"
+    $isolatedInstall = Join-Path $env:RUNNER_TEMP ("WOLF-PDF-Install-" + [guid]::NewGuid().ToString("N"))
     $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'WOLF PDF Studio.lnk'
     $startLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'WOLF PDF Studio/WOLF PDF Studio.lnk'
     $setup = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $isolatedInstall + '"') -Wait -PassThru
@@ -85,6 +89,11 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
         if (!(Test-Path $shortcut) -or $shell.CreateShortcut($shortcut).TargetPath -ne $expected) {
             throw "Missing shortcut or incorrect target at $shortcut."
         }
+    }
+    $installedHash = (Get-FileHash -LiteralPath $expected -Algorithm SHA256).Hash
+    $sourceHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+    if ($installedHash -ne $sourceHash) {
+        throw "The installed EXE differs from the tested source EXE. Installed: $installedHash. Source: $sourceHash."
     }
     Test-WolfLaunch $expected
     $uninstaller = Start-Process "$isolatedInstall/unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru

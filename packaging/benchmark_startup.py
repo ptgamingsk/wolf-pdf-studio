@@ -45,7 +45,11 @@ import json
         indentation = ' ' * (len(line)-len(line.lstrip()))
         source = insert(source, line, indentation+f'startup_trace.mark({label!r})\n'+line)
     old = "        from time import perf_counter\n        Path(probe).write_text(str(perf_counter()), encoding='ascii')"
-    source = insert(source, old, "        startup_trace.mark('main frame presented')\n        startup_trace.finish(root, studio)")
+    if old in source:
+        source = insert(source, old, "        startup_trace.mark('main frame presented')\n        startup_trace.finish(root, studio)")
+    else:
+        old = "            from time import perf_counter\n            Path(probe).write_text(str(perf_counter()), encoding='ascii')\n            root.destroy()"
+        source = insert(source, old, "            startup_trace.mark('main frame presented')\n            startup_trace.finish(root, studio, asynchronous=True)")
     app.write_text(source, encoding='utf-8')
     splash = worktree / 'startup.py'
     routine = splash.read_text(encoding='utf-8')
@@ -55,7 +59,7 @@ import json
         routine = insert(routine, "    root.attributes('-alpha', 1.0)", "    startup_trace.mark('transparent window mapped')\n    root.attributes('-alpha', 1.0)")
     else:
         routine = insert(routine, '    root.deiconify()\n', "    startup_trace.mark('hidden layout settled')\n    root.deiconify()\n")
-        routine = insert(routine, '    if splash:\n', "    startup_trace.mark('main window mapped')\n    if splash:\n")
+        routine = insert(routine, '    root.after_idle(hide_splash)\n', "    startup_trace.mark('main window map requested')\n    root.after_idle(hide_splash)\n")
     splash.write_text(routine, encoding='utf-8')
     (worktree / 'startup_trace.py').write_bytes((ROOT / 'packaging/startup_trace.py').read_bytes())
 

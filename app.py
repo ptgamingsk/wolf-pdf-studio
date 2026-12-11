@@ -1310,7 +1310,8 @@ def desktop_smoke(root, studio):
         settings = next(child for child in studio.tools.winfo_children()
                         if isinstance(child, ttk.Button) and 'Nastavenia' in child.cget('text'))
         settings.invoke()
-        menu_window = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))
+        menu_window = next(child for child in root.winfo_children()
+                           if isinstance(child, tk.Toplevel) and child.winfo_viewable())
         try:
             assert menu_window.grab_current() == menu_window
             capture_window(menu_window, 'WOLF-PDF-Studio-1.1.5-Menu.png', minimum=(150, 100))
@@ -1332,7 +1333,7 @@ def desktop_smoke(root, studio):
 
         def close_preview():
             for child in root.winfo_children():
-                if isinstance(child, tk.Toplevel):
+                if isinstance(child, tk.Toplevel) and child.winfo_viewable():
                     opened.append(child.title())
                     if os.environ.get('WOLF_UI_CAPTURES'):
                         # The preview has entered its modal loop after rendering.
@@ -1376,9 +1377,12 @@ def main():
     studio = Studio(root)
     present(root, splash)
     if probe:
-        from time import perf_counter
-        Path(probe).write_text(str(perf_counter()), encoding='ascii')
-        root.destroy()
+        def record_ready():
+            from time import perf_counter
+            Path(probe).write_text(str(perf_counter()), encoding='ascii')
+            root.destroy()
+        root.after_idle(record_ready)
+        root.mainloop()
         return
     if smoke:
         desktop_smoke(root, studio)
