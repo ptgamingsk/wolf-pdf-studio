@@ -13,12 +13,9 @@ from pathlib import Path
 from tkinter import filedialog as fd, messagebox as mb, simpledialog as sd, ttk
 
 from PIL import ImageTk
-from pypdf.constants import UserAccessPermissions as Permissions
-import engine as pdf
 import updates
-import winprint
-from printpreview import preview
 import premium
+from startup import splash_screen, present
 
 try:
     from tkinterdnd2 import TkinterDnD, DND_FILES
@@ -34,6 +31,36 @@ BASE = (PORTABLE.parent / 'data' if PORTABLE.is_file() else
 CONFIG = BASE / 'settings.json'
 PDF = [('PDF', '*.pdf')]
 IMAGES = [('JPG / PNG', '*.jpg *.jpeg *.png')]
+
+class Deferred:
+    def __init__(self, load):
+        self.load = load
+        self.module = None
+
+    def __getattr__(self, name):
+        if self.module is None:
+            self.module = self.load()
+        return getattr(self.module, name)
+
+
+def load_pdf():
+    import engine
+    return engine
+
+
+def load_print():
+    import winprint
+    return winprint
+
+
+def load_permissions():
+    from pypdf.constants import UserAccessPermissions
+    return UserAccessPermissions
+
+
+pdf = Deferred(load_pdf)
+winprint = Deferred(load_print)
+Permissions = Deferred(load_permissions)
 
 
 @dataclass
@@ -99,6 +126,9 @@ class Studio:
         self.show_thumbnails = workspace.get('thumbnails', True) is not False
         self.show_tools = workspace.get('tools', True) is not False
         self.shown_tab = None
+        self.busy = False
+        self.home_key = None
+        self.home_content = None
         self.resize_callback = None
         self.parts()
         self.paint()
@@ -132,6 +162,8 @@ class Studio:
         os.replace(temporary, CONFIG)
 
     def safe(self, action):
+        if self.busy:
+            return None
         try:
             return action()
         except Exception as error:
@@ -350,6 +382,10 @@ class Studio:
                             self.bookmarks).pack(fill='x', pady=3)
 
     def tab_changed(self, event):
+        if self.busy:
+            if self.tabs_ui.select() != self.shown_tab:
+                self.tabs_ui.select(self.shown_tab)
+            return
         if self.tabs_ui.select() != self.shown_tab:
             self.safe(self.screen)
 
@@ -364,7 +400,10 @@ class Studio:
             self.root.after_cancel(self.resize_callback)
             self.resize_callback = None
         for child in self.body.winfo_children():
-            child.destroy()
+            if child is self.home_content:
+                child.pack_forget()
+            else:
+                child.destroy()
         if self.document:
             self.document.close()
             self.document = None
@@ -376,7 +415,14 @@ class Studio:
             self.home_screen()
 
     def home_screen(self):
-        premium.home(self)
+        key = self.lang, self.light, tuple(self.recent)
+        if self.home_key != key:
+            if self.home_content is not None:
+                self.home_content.destroy()
+            self.home_content = ttk.Frame(self.body)
+            premium.home(self, self.home_content)
+            self.home_key = key
+        self.home_content.pack(fill='both', expand=True)
         self.status.set('PTGamingSK – WOLF EDITION   ·   ' + updates.VERSION)
 
     def forget_recent(self, path):
@@ -457,13 +503,15 @@ class Studio:
         self.canvas.bind('<Configure>', self.queue_viewport)
 
     def queue_viewport(self, event):
+        if self.busy:
+            return
         if self.resize_callback is not None:
             self.root.after_cancel(self.resize_callback)
         self.resize_callback = self.root.after(80, lambda: self.safe(self.reflow_viewport))
 
     def reflow_viewport(self):
         self.resize_callback = None
-        if not self.active or not self.document or self.mark:
+        if self.busy or not self.active or not self.document or self.mark:
             return
         if self.active.view_mode in ('page', 'width'):
             self.go(self.active.index, keep_scroll=True)
@@ -536,6 +584,8 @@ class Studio:
         self.canvas.yview_scroll(-3 if event.delta > 0 else 3, 'units')
 
     def control_wheel(self, event, direction=None):
+        if self.busy:
+            return 'break'
         step = direction if direction is not None else event.delta
         if step and not self.mark:
             self.safe(lambda: self.zoom(1.12 if step > 0 else 1 / 1.12))
@@ -568,20 +618,27 @@ class Studio:
             self.safe(lambda source=Path(path): self.open_one(source))
 
     def open_one(self, source):
-        password = ''
-        try:
-            with pdf.pdfium.PdfDocument(source) as document:
+        def validate(password):
+            with pdf.pdfium.PdfDocument(source, password=password or None) as document:
                 if not len(document):
                     raise ValueError('Empty PDF.')
-        except pdf.pdfium.PdfiumError as error:
+            return True
+
+        password = ''
+        # Test encryption without decrypting, so protected PDFs can prompt on Tk.
+        def probe():
             from pypdf import PdfReader
-            if not PdfReader(source).is_encrypted:
-                raise error
+            try:
+                return validate('')
+            except Exception as error:
+                if isinstance(error, pdf.pdfium.PdfiumError) and PdfReader(source).is_encrypted:
+                    return False
+                raise
+        if not self.background(probe):
             password = sd.askstring(TITLE, self.t('Heslo PDF','Heslo PDF','PDF password'), show='•')
             if password is None:
                 return
-            with pdf.pdfium.PdfDocument(source, password=password):
-                pass
+            self.background(lambda: validate(password))
         self.add_tab(source.name, source, password=password)
         path = str(source.resolve())
         self.recent = [path] + [p for p in self.recent if p != path][:11]
@@ -592,7 +649,11 @@ class Studio:
         if source is None:
             pdf.empty(local)
         else:
-            shutil.copyfile(source, local)
+            try:
+                self.background(lambda: shutil.copyfile(source, local))
+            except Exception:
+                local.unlink(missing_ok=True)
+                raise
         frame = ttk.Frame(self.tabs_ui, height=1)
         self.tabs[str(frame)] = Tab(name, [local], password=password, dirty=source is None, last_rail=self.last_navigation)
         self.tabs_ui.add(frame, text=name[:32])
@@ -617,6 +678,8 @@ class Studio:
                 file.unlink(missing_ok=True)
 
     def exit(self):
+        if self.busy:
+            return
         if not all(self.confirm_close(tab) for tab in self.tabs.values()):
             return
         if self.document:
@@ -646,7 +709,7 @@ class Studio:
         tab = self.active
         out = self.temp()
         try:
-            pdf.edit(tab.path, out, operation)
+            self.background(lambda: pdf.edit(tab.path, out, operation))
         except Exception:
             out.unlink(missing_ok=True)
             raise
@@ -734,6 +797,8 @@ class Studio:
             self.change(lambda w: pdf.add_mark(w, self.active.index, kind, points, content))
 
     def escape(self):
+        if self.busy:
+            return
         self.mark = None
         if self.full:
             self.fullscreen()
@@ -742,6 +807,8 @@ class Studio:
             self.go(self.active.index)
 
     def fullscreen(self):
+        if self.busy:
+            return
         self.full = not self.full
         self.root.attributes('-fullscreen', self.full)
 
@@ -780,12 +847,14 @@ class Studio:
             self.staged(dest, lambda temp: pdf.office_pdf(path, temp))
             self.open_paths([dest])
 
+    def background(self, action):
+        from desktop_tasks import run
+        return run(self, action)
+
     def staged(self, dest, action):
-        with tempfile.TemporaryDirectory(dir=Path(dest).parent, prefix='.wolf-') as folder:
-            temp = Path(folder) / Path(dest).name
-            self.root.configure(cursor='watch')
-            self.root.update_idletasks()
-            try:
+        def save():
+            with tempfile.TemporaryDirectory(dir=Path(dest).parent, prefix='.wolf-') as folder:
+                temp = Path(folder) / Path(dest).name
                 action(temp)
                 # Create a new destination exclusively.
                 with open(dest, 'xb') as output, temp.open('rb') as source:
@@ -795,8 +864,7 @@ class Studio:
                         output.close()
                         Path(dest).unlink(missing_ok=True)
                         raise
-            finally:
-                self.root.configure(cursor='')
+        self.background(save)
 
     def remove_page(self):
         if len(self.document) < 2:
@@ -834,20 +902,22 @@ class Studio:
     def split(self):
         if not (folder := fd.askdirectory()):
             return
-        with tempfile.TemporaryDirectory(dir=folder, prefix='.wolf-') as staging:
-            files = []
-            for index in range(len(self.document)):
-                target = Path(staging) / f'page-{index+1:04d}.pdf'
-                pdf.extract(self.active.path, target, [index])
-                files.append(target)
-            out = Path(tempfile.mkdtemp(dir=folder, prefix='WOLF-pages-'))
-            try:
-                for file in files:
-                    file.rename(out / file.name)
-            except OSError:
-                shutil.rmtree(out)
-                raise
-        mb.showinfo(TITLE, str(out))
+        def run_split():
+            with tempfile.TemporaryDirectory(dir=folder, prefix='.wolf-') as staging:
+                files = []
+                for index in range(len(self.document)):
+                    target = Path(staging) / f'page-{index+1:04d}.pdf'
+                    pdf.extract(self.active.path, target, [index])
+                    files.append(target)
+                out = Path(tempfile.mkdtemp(dir=folder, prefix='WOLF-pages-'))
+                try:
+                    for file in files:
+                        file.rename(out / file.name)
+                except OSError:
+                    shutil.rmtree(out)
+                    raise
+            return out
+        mb.showinfo(TITLE, str(self.background(run_split)))
 
     def details(self, title, items):
         window = tk.Toplevel(self.root)
@@ -948,12 +1018,15 @@ class Studio:
         query = sd.askstring(TITLE, self.t('Hľadaný text','Hledaný text','Search text'))
         if not query:
             return
-        matches = []
-        for index in range(len(self.document)):
-            text = pdf.page_text(self.document, index).replace('\r', '').replace('\n', ' ')
-            position = text.casefold().find(query.casefold())
-            if position >= 0:
-                matches.append((f'{index+1}   ·   {text[max(0, position-28):position+70]}', index))
+        def find():
+            matches = []
+            for index in range(len(self.document)):
+                text = pdf.page_text(self.document, index).replace('\r', '').replace('\n', ' ')
+                position = text.casefold().find(query.casefold())
+                if position >= 0:
+                    matches.append((f'{index+1}   ·   {text[max(0, position-28):position+70]}', index))
+            return matches
+        matches = self.background(find)
         if matches:
             self.details(query, matches)
         else:
@@ -989,6 +1062,7 @@ class Studio:
     def print_pdf(self):
         if not self.active or not self.document:
             return
+        from printpreview import preview
         self.permission(Permissions.PRINT)
         try:
             with winprint.choose_printer(self.root.winfo_id()) as dc:
@@ -1117,9 +1191,9 @@ def capture_home(root, studio):
     studio.recent = [str(file) for file in files]
     studio.persist()
     studio.screen()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.3-Domov.png')
+    capture_window(root, 'WOLF-PDF-Studio-1.1.4-Domov.png')
     studio.theme()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.3-Svetly.png')
+    capture_window(root, 'WOLF-PDF-Studio-1.1.4-Svetly.png')
     studio.theme()
     studio.toggle_navigation()
     assert studio.rail_mode == 1
@@ -1143,7 +1217,7 @@ def full_hd_workspace(root, studio):
     writer = pdf.PdfWriter()
     writer.add_blank_page(595, 842)
     writer.add_blank_page(842, 595)
-    pdf.add_mark(writer, 0, 'text', [(.19, .2)], 'WOLF PDF Studio 1.1.3')
+    pdf.add_mark(writer, 0, 'text', [(.19, .2)], 'WOLF PDF Studio 1.1.4')
     pdf.add_mark(writer, 1, 'text', [(.19, .2)], 'Landscape')
     pdf.write(writer, fixture)
     studio.fullscreen()
@@ -1174,7 +1248,7 @@ def full_hd_workspace(root, studio):
     studio.toggle_tools()
     root.update()
     studio.fit()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.3-Pracovny-priestor-1920x1080.png', minimum=(1920,1080))
+    capture_window(root, 'WOLF-PDF-Studio-1.1.4-Pracovny-priestor-1920x1080.png', minimum=(1920,1080))
     studio.close_tab()
     studio.fullscreen()
     root.update()
@@ -1187,6 +1261,12 @@ def desktop_smoke(root, studio):
     if os.environ.get('WOLF_UI_CAPTURES'):
         capture_home(root, studio)
         full_hd_workspace(root, studio)
+    # Verify the worker uses a different thread while Tk dispatches callbacks.
+    from time import sleep
+    ready = []
+    root.after(12, lambda: ready.append(True))
+    worker = studio.background(lambda: (sleep(.06), threading.get_ident())[1])
+    assert worker != threading.get_ident() and ready == [True]
     studio.new()
     studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .2)], 'WOLF PDF'))
     assert 'WOLF PDF' in pdf.page_text(studio.document, 0)
@@ -1197,14 +1277,14 @@ def desktop_smoke(root, studio):
     if os.environ.get('WOLF_UI_CAPTURES'):
         studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .26)], 'Náhľad pracovného priestoru'))
         studio.fit()
-        capture_window(root, 'WOLF-PDF-Studio-1.1.3-Dokument.png')
+        capture_window(root, 'WOLF-PDF-Studio-1.1.4-Dokument.png')
         settings = next(child for child in studio.tools.winfo_children()
                         if isinstance(child, ttk.Button) and 'Nastavenia' in child.cget('text'))
         settings.invoke()
         menu_window = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))
         try:
             assert menu_window.grab_current() == menu_window
-            capture_window(menu_window, 'WOLF-PDF-Studio-1.1.3-Menu.png', minimum=(150, 100))
+            capture_window(menu_window, 'WOLF-PDF-Studio-1.1.4-Menu.png', minimum=(150, 100))
         finally:
             menu_window.destroy()
         assert studio.zoom_label.get().endswith('%') and 0 in studio.thumbnail_items
@@ -1227,7 +1307,7 @@ def desktop_smoke(root, studio):
                     opened.append(child.title())
                     if os.environ.get('WOLF_UI_CAPTURES'):
                         # The preview has entered its modal loop after rendering.
-                        capture_window(child, 'WOLF-PDF-Studio-1.1.3-Tlac.png')
+                        capture_window(child, 'WOLF-PDF-Studio-1.1.4-Tlac.png')
                     child.destroy()
 
         with patch.object(winprint, 'choose_printer', return_value=nullcontext(1)), \
@@ -1250,7 +1330,8 @@ def desktop_smoke(root, studio):
 def main():
     global BASE, CONFIG
     smoke = sys.argv[1:] == ['--smoke-ui']
-    if smoke:
+    probe = os.environ.get('WOLF_STARTUP_PROBE')
+    if smoke or probe:
         BASE = Path(tempfile.mkdtemp(prefix='wolf-smoke-'))
         CONFIG = BASE / 'settings.json'
     BASE.mkdir(parents=True, exist_ok=True)
@@ -1259,12 +1340,22 @@ def main():
         BASE / 'wolf.log', maxBytes=750_000, backupCount=2, encoding='utf-8')],
         format='%(asctime)s %(levelname)s %(message)s')
     root = Root()
+    root.withdraw()
+    splash = splash_screen(root, ASSETS / 'wolf.png')
+    if smoke and os.environ.get('WOLF_UI_CAPTURES'):
+        capture_window(splash, 'WOLF-PDF-Studio-1.1.4-Splash.png', minimum=(400, 200))
     studio = Studio(root)
+    present(root, splash)
+    if probe:
+        from time import perf_counter
+        Path(probe).write_text(str(perf_counter()), encoding='ascii')
+        root.destroy()
+        return
     if smoke:
         desktop_smoke(root, studio)
         return
-    for path in sys.argv[1:]:
-        studio.open_paths([path])
+    if sys.argv[1:]:
+        root.after_idle(lambda: studio.open_paths(sys.argv[1:]))
     root.mainloop()
 
 

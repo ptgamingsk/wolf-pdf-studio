@@ -6,10 +6,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 ASSETS = Path(__file__).parent / 'assets'
-VERSION = '1.1.3'
+VERSION = '1.1.4'
 SETUP = 'WOLF-PDF-Studio-Setup-x64.exe'
 
 
@@ -24,6 +23,7 @@ def get(url):
 
 
 def verify_manifest(payload, signature, key):
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
     load_pem_public_key(key).verify(signature, payload)
     manifest = json.loads(payload)
     version(manifest['version'])

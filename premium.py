@@ -138,10 +138,9 @@ class Theme:
         return button
 
 
-def home(studio):
+def home(studio, parent):
     t, theme = studio.t, studio.premium
     p = theme.palette
-    parent = studio.body
     hero = tk.Canvas(parent, height=190, bg=p['base'], highlightthickness=0)
     hero.pack(fill='x', pady=(0, 16))
     with Image.open(studio.asset_dir / 'wolf.png') as art:
@@ -172,17 +171,8 @@ def home(studio):
                          anchor='nw', fill=p['muted'], font=('Segoe UI', 11), tags='scene')
         hero.tag_lower('scene')
 
-    def reveal(step=0):
-        if not hero.winfo_exists():
-            return
-        hero.delete('accent-motion')
-        hero.create_line(27, 181, 27 + min(6, step) * 8, 181, fill=p['accent'],
-                         width=2, capstyle='round', tags='accent-motion')
-        if step < 6:
-            hero.after(17, reveal, step + 1)
-
     hero.bind('<Configure>', draw)
-    reveal()
+    hero.create_line(27, 181, 75, 181, fill=p['accent'], width=2, capstyle='round')
     hero.create_window(24, 125, anchor='nw', window=open_button)
     ttk.Label(parent, text=t('Rýchle nástroje','Rychlé nástroje','Quick tools'),
               style='Section.TLabel').pack(anchor='w', pady=(0, 7))

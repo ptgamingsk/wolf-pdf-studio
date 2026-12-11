@@ -1,4 +1,4 @@
-# WOLF PDF Studio 1.1.3 – WORKSPACE OPTIMIZATION
+# WOLF PDF Studio 1.1.4 – PERFORMANCE & STABILITY
 
 Desktopový projekt pre Windows 11 x64. Vývojár **PTGamingSK – WOLF EDITION**.  
 [Web PTGamingSK](https://ptgamingsk.github.io/)

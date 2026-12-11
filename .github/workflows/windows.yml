@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -46,5 +48,6 @@ jobs:
             release/WOLF-PDF-Studio-Setup-x64.exe
             release/WOLF-PDF-Studio-Portable-x64.zip
             release/SHA256SUMS.txt
+            release/WOLF-PDF-Studio-1.1.4-startup-benchmark.json
             release/screenshots/*.png
           if-no-files-found: error

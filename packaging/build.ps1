@@ -59,6 +59,11 @@ try {
     }
 }
 
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    python packaging/benchmark_startup.py $exe release/WOLF-PDF-Studio-1.1.4-startup-benchmark.json
+    Assert-Exit "Compare frozen startup performance"
+}
+
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (!(Test-Path $iscc)) { throw "Inno Setup 6 is required." }
 & $iscc packaging/setup.iss
