@@ -1,5 +1,6 @@
 #define AppName "WOLF PDF Studio"
 #define AppVersion "1.1.5"
+#define AppExe "WOLF-PDF-Studio-1.1.5.exe"
 [Setup]
 AppId={{BA94C020-3622-4E2C-AE50-995CCC1090CF}
 AppName={#AppName}
@@ -15,7 +16,7 @@ PrivilegesRequired=lowest
 OutputDir=..\release
 OutputBaseFilename=WOLF-PDF-Studio-Setup-x64
 SetupIconFile=..\assets\wolf.ico
-UninstallDisplayIcon={app}\WOLF-PDF-Studio.exe
+UninstallDisplayIcon={app}\{#AppExe}
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
@@ -29,11 +30,12 @@ Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\dist\WOLF-PDF-Studio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\WOLF-PDF-Studio\WOLF-PDF-Studio.exe"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
+Source: "..\dist\WOLF-PDF-Studio\*"; DestDir: "{app}"; Excludes: "WOLF-PDF-Studio.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\WOLF PDF Studio"; Filename: "{app}\WOLF-PDF-Studio.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\WOLF PDF Studio"; Filename: "{app}\WOLF-PDF-Studio.exe"; WorkingDir: "{app}"
+Name: "{group}\WOLF PDF Studio"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{userdesktop}\WOLF PDF Studio"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\WOLF-PDF-Studio.exe"; Description: "WOLF PDF Studio"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "WOLF PDF Studio"; Flags: nowait postinstall skipifsilent

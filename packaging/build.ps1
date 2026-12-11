@@ -73,10 +73,7 @@ try {
     }
 }
 
-if ($env:GITHUB_ACTIONS -eq 'true') {
-    python packaging/benchmark_startup.py $exe release/WOLF-PDF-Studio-1.1.5-startup-benchmark.json
-    Assert-Exit "Compare frozen startup performance"
-}
+
 
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (!(Test-Path $iscc)) { throw "Inno Setup 6 is required." }
@@ -86,16 +83,17 @@ $installer = "release/WOLF-PDF-Studio-Setup-x64.exe"
 Sign-Wolf $installer
 
 if ($env:GITHUB_ACTIONS -eq 'true') {
+    $installedName = 'WOLF-PDF-Studio-1.1.5.exe'
     $isolatedInstall = Join-Path $env:LOCALAPPDATA "Programs/WOLF PDF Studio"
     if (Test-Path $isolatedInstall) { throw "Expected a clean Windows installer test path." }
     $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'WOLF PDF Studio.lnk'
     $startLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'WOLF PDF Studio/WOLF PDF Studio.lnk'
     $setup = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-    if ($setup.ExitCode -ne 0 -or !(Test-Path "$isolatedInstall/WOLF-PDF-Studio.exe")) {
+    if ($setup.ExitCode -ne 0 -or !(Test-Path "$isolatedInstall/$installedName")) {
         throw "Silent install failed."
     }
     $shell = New-Object -ComObject WScript.Shell
-    $expected = Join-Path $isolatedInstall 'WOLF-PDF-Studio.exe'
+    $expected = Join-Path $isolatedInstall $installedName
     foreach ($shortcut in @($desktopLink, $startLink)) {
         if (!(Test-Path $shortcut) -or $shell.CreateShortcut($shortcut).TargetPath -ne $expected) {
             throw "Missing shortcut or incorrect target at $shortcut."
@@ -106,9 +104,22 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     if ($installedHash -ne $sourceHash) {
         throw "The installed EXE differs from the tested source EXE. Installed: $installedHash. Source: $sourceHash."
     }
+    $stream = [System.IO.File]::OpenRead($expected)
+    try {
+        $reader = [System.IO.BinaryReader]::new($stream)
+        $stream.Position = 60
+        $stream.Position = $reader.ReadInt32()
+        $signature = $reader.ReadUInt32()
+        $machine = $reader.ReadUInt16()
+        if ($signature -ne 0x4550 -or $machine -ne 0x8664) {
+            throw "Expected x64 PE headers. Signature: $signature. Machine: $machine."
+        }
+    } finally {
+        $stream.Dispose()
+    }
     Test-WolfLaunch $expected
     $uninstaller = Start-Process "$isolatedInstall/unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-    if ($uninstaller.ExitCode -ne 0 -or (Test-Path "$isolatedInstall/WOLF-PDF-Studio.exe")) {
+    if ($uninstaller.ExitCode -ne 0 -or (Test-Path "$isolatedInstall/$installedName")) {
         throw "Silent uninstall failed."
     }
     if ((Test-Path $desktopLink) -or (Test-Path $startLink)) {
@@ -134,6 +145,11 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     Expand-Archive release/WOLF-PDF-Studio-Portable-x64.zip -DestinationPath $portable
     if (!(Test-Path "$portable/portable.flag")) { throw "Portable marker is missing." }
     Test-WolfLaunch "$portable/WOLF-PDF-Studio.exe"
+}
+
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    python packaging/benchmark_startup.py $exe release/WOLF-PDF-Studio-1.1.5-startup-benchmark.json
+    Assert-Exit "Compare frozen startup performance"
 }
 
 $outputs = @("release/WOLF-PDF-Studio-Setup-x64.exe", "release/WOLF-PDF-Studio-Portable-x64.zip")
