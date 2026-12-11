@@ -105,7 +105,10 @@ class Theme:
         self.button('Drop.TButton', p['hero'], p['hover'], p['art'], p['ink'], (13,16), font)
         s.configure('TMenubutton', background=p['panel'], padding=(10,7), borderwidth=0, relief='flat')
         s.map('TMenubutton', background=[('active',p['hover']), ('pressed',p['hover'])])
-        s.configure('TNotebook', background=p['base'], borderwidth=0)
+        s.configure('TNotebook', background=p['base'], borderwidth=0, tabmargins=0,
+                    lightcolor=p['base'], darkcolor=p['base'], bordercolor=p['base'])
+        s.configure('TNotebook.Tab', lightcolor=p['base'], darkcolor=p['base'],
+                    bordercolor=p['base'])
         s.configure('TNotebook.Tab', background=p['rail'], borderwidth=0, padding=(13,7))
         s.map('TNotebook.Tab', background=[('selected',p['panel']), ('active',p['hover'])],
               foreground=[('selected',p['accent'])])
@@ -117,20 +120,26 @@ class Theme:
         for name in ('TRadiobutton','TCheckbutton'):
             s.configure(name, indicatorbackground=p['panel'], indicatorforeground=p['accent'])
             s.map(name, background=[('active',p['base'])], foreground=[('active',p['accent'])])
-        s.configure('TScrollbar', background=p['panel'], troughcolor=p['base'],
-                    bordercolor=p['base'], arrowcolor=p['muted'], lightcolor=p['panel'], darkcolor=p['panel'])
+        for orientation in ('Horizontal', 'Vertical'):
+            target = f'{orientation}.Wolf.TScrollbar'
+            s.layout(target, s.layout(f'{orientation}.TScrollbar'))
+            s.configure(target, background=p['panel'], troughcolor=p['base'],
+                        bordercolor=p['base'], arrowcolor=p['muted'],
+                        lightcolor=p['panel'], darkcolor=p['panel'], relief='flat')
+            s.map(target, background=[('disabled',p['rail']), ('active',p['hover'])],
+                  troughcolor=[('disabled',p['base'])], arrowcolor=[('disabled',p['edge'])])
         self.studio.root.configure(bg=p['base'])
 
     def action(self, parent, name, label, callback, style='TButton', tone='accent'):
         return ttk.Button(parent, text=label, image=self.icon(name, tone),
-                          compound='left', style=style, command=lambda: self.studio.safe(callback))
+                          compound='left', width=0, style=style, command=lambda: self.studio.safe(callback))
 
 
 def home(studio):
     t, theme = studio.t, studio.premium
     p = theme.palette
     parent = studio.body
-    hero = tk.Canvas(parent, height=181, bg=p['base'], highlightthickness=0)
+    hero = tk.Canvas(parent, height=190, bg=p['base'], highlightthickness=0)
     hero.pack(fill='x', pady=(0, 16))
     with Image.open(studio.asset_dir / 'wolf.png') as art:
         wolf = ImageTk.PhotoImage(art.resize((110,110), Image.Resampling.LANCZOS), master=hero)
@@ -164,7 +173,7 @@ def home(studio):
         if not hero.winfo_exists():
             return
         hero.delete('accent-motion')
-        hero.create_line(27, 166, 27 + min(6, step) * 8, 166, fill=p['accent'],
+        hero.create_line(27, 181, 27 + min(6, step) * 8, 181, fill=p['accent'],
                          width=2, capstyle='round', tags='accent-motion')
         if step < 6:
             hero.after(17, reveal, step + 1)
@@ -223,10 +232,18 @@ def home(studio):
 def history(parent, studio, theme):
     p, t = theme.palette, studio.t
     canvas = tk.Canvas(parent, bg=p['base'], highlightthickness=0, height=135)
-    bar = ttk.Scrollbar(parent, orient='vertical', command=canvas.yview)
-    bar.pack(side='right', fill='y')
+    bar = ttk.Scrollbar(parent, orient='vertical', command=canvas.yview,
+                        style='Vertical.Wolf.TScrollbar')
     canvas.pack(side='left', fill='both', expand=True)
-    canvas.configure(yscrollcommand=bar.set)
+
+    def scroll_status(first, last):
+        bar.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            bar.pack_forget()
+        elif not bar.winfo_manager():
+            bar.pack(side='right', fill='y', before=canvas)
+
+    canvas.configure(yscrollcommand=scroll_status)
     rows = ttk.Frame(canvas)
     pane = canvas.create_window((0,0), anchor='nw', window=rows)
     rows.bind('<Configure>', lambda _: canvas.configure(scrollregion=canvas.bbox('all')))
@@ -242,7 +259,7 @@ def history(parent, studio, theme):
         open_doc.pack(side='left', fill='x', expand=True)
         remove = theme.action(line, 'remove', '',
                               lambda source=path: studio.forget_recent(source), tone='muted')
-        remove.configure(takefocus=True)
+        remove.configure(takefocus=True, width=1, compound='image')
         remove.bind('<FocusIn>', lambda _, source=path: studio.status.set(
             t('Odstrániť z histórie', 'Odebrat z historie', 'Remove from history') + ' · ' + Path(source).name))
         remove.bind('<Enter>', lambda _, source=path: studio.status.set(

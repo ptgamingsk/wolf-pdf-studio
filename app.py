@@ -55,7 +55,9 @@ class Studio:
     def __init__(self, root):
         self.root = root
         root.title(f'{TITLE} {updates.VERSION}  ·  WOLF EDITION')
-        root.geometry('1200x780')
+        width = min(1200, max(980, root.winfo_screenwidth() - 36))
+        height = min(780, max(650, root.winfo_screenheight() - 90))
+        root.geometry(f'{width}x{height}+12+12')
         root.minsize(980, 650)
         self.asset_dir = ASSETS
         self.logo = tk.PhotoImage(file=ASSETS / 'wolf.png').subsample(13, 13)
@@ -135,11 +137,11 @@ class Studio:
         self.tabs_ui.bind('<<NotebookTabChanged>>', lambda _: self.safe(self.screen))
         self.home = ttk.Frame(self.tabs_ui, height=1)
         self.tabs_ui.add(self.home, text='')
-        self.body = ttk.Frame(workspace)
-        self.body.pack(fill='both', expand=True, padx=17, pady=(13, 0))
         self.status = tk.StringVar()
         ttk.Label(workspace, textvariable=self.status, style='Status.TLabel',
-                  padding=(17, 7)).pack(fill='x')
+                  padding=(17, 7)).pack(side='bottom', fill='x')
+        self.body = ttk.Frame(workspace)
+        self.body.pack(fill='both', expand=True, padx=17, pady=(13, 0))
 
     def paint(self):
         self.premium.apply()
@@ -186,12 +188,12 @@ class Studio:
                             self.theme, 'Rail.TButton', 'muted').pack(side='bottom', fill='x', pady=6)
 
     def button(self, parent, label, action, **pack):
-        widget = ttk.Button(parent, text=label, command=lambda: self.safe(action))
+        widget = ttk.Button(parent, text=label, width=0, command=lambda: self.safe(action))
         widget.pack(**pack)
         return widget
 
     def dropdown(self, label, actions):
-        button = ttk.Menubutton(self.tools, text=label)
+        button = ttk.Menubutton(self.tools, text=label, width=0)
         p = self.premium.palette
         menu = tk.Menu(button, tearoff=False, bg=p['panel'], fg=p['ink'],
                        activebackground=p['hover'], activeforeground=p['ink'],
@@ -301,9 +303,9 @@ class Studio:
         self.button(controls, t('Hľadať','Hledat','Find'), self.search, side='right')
         area = ttk.Frame(self.body)
         area.pack(fill='both', expand=True)
-        vertical = ttk.Scrollbar(area)
+        vertical = ttk.Scrollbar(area, style='Vertical.Wolf.TScrollbar')
         vertical.pack(side='right', fill='y')
-        horizontal = ttk.Scrollbar(area, orient='horizontal')
+        horizontal = ttk.Scrollbar(area, orient='horizontal', style='Horizontal.Wolf.TScrollbar')
         horizontal.pack(side='bottom', fill='x')
         self.canvas = tk.Canvas(area, bg=self.premium.palette['paper'], highlightthickness=0,
                                 yscrollcommand=vertical.set, xscrollcommand=horizontal.set)

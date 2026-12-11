@@ -72,7 +72,7 @@ def preview(studio, dc):
     buttons = ttk.Frame(container)
     buttons.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(10, 0))
     ttk.Label(buttons, textvariable=progress).pack(side='left')
-    ttk.Button(buttons, text=t('Zrušiť', 'Zrušit', 'Cancel'), command=window.destroy).pack(side='right')
+    ttk.Button(buttons, text=t('Zrušiť', 'Zrušit', 'Cancel'), width=0, command=window.destroy).pack(side='right')
 
     def selected():
         return winprint.select_pages(scope.get(), current, len(document), first.get(), last.get())
@@ -159,7 +159,7 @@ def preview(studio, dc):
         else:
             window.destroy()
 
-    ttk.Button(buttons, text=t('Tlačiť', 'Tisknout', 'Print'),
+    ttk.Button(buttons, text=t('Tlačiť', 'Tisknout', 'Print'), style='Primary.TButton', width=0,
                command=lambda: studio.safe(print_now)).pack(side='right', padx=8)
     ttk.Button(navigation, text='‹', width=3,
                command=lambda: studio.safe(lambda: navigate(-1))).pack(side='left')
