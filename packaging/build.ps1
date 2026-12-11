@@ -38,8 +38,17 @@ function Test-WolfLaunch([string]$path) {
     $info = [System.Diagnostics.ProcessStartInfo]::new()
     $info.FileName = (Resolve-Path -LiteralPath $path).Path
     $info.UseShellExecute = $false
+    $info.WorkingDirectory = Split-Path -Parent $info.FileName
     $info.ArgumentList.Add('--smoke-ui')
-    $process = [System.Diagnostics.Process]::Start($info)
+    try {
+        $process = [System.Diagnostics.Process]::Start($info)
+    } catch {
+        $errorCause = $_.Exception.GetBaseException()
+        if ($errorCause -is [System.ComponentModel.Win32Exception]) {
+            Write-Host ("Windows loader error: {0}" -f $errorCause.NativeErrorCode)
+        }
+        throw
+    }
     if (!$process.WaitForExit(45000)) {
         $process.Kill()
         throw "Desktop smoke test timed out at $path."
@@ -77,10 +86,11 @@ $installer = "release/WOLF-PDF-Studio-Setup-x64.exe"
 Sign-Wolf $installer
 
 if ($env:GITHUB_ACTIONS -eq 'true') {
-    $isolatedInstall = Join-Path $env:RUNNER_TEMP ("WOLF-PDF-Install-" + [guid]::NewGuid().ToString("N"))
+    $isolatedInstall = Join-Path $env:LOCALAPPDATA "Programs/WOLF PDF Studio"
+    if (Test-Path $isolatedInstall) { throw "Expected a clean Windows installer test path." }
     $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'WOLF PDF Studio.lnk'
     $startLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'WOLF PDF Studio/WOLF PDF Studio.lnk'
-    $setup = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $isolatedInstall + '"') -Wait -PassThru
+    $setup = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
     if ($setup.ExitCode -ne 0 -or !(Test-Path "$isolatedInstall/WOLF-PDF-Studio.exe")) {
         throw "Silent install failed."
     }
@@ -120,7 +130,7 @@ New-Item -ItemType File -Force dist/WOLF-PDF-Studio/portable.flag | Out-Null
 Compress-Archive -Path dist/WOLF-PDF-Studio/* -DestinationPath release/WOLF-PDF-Studio-Portable-x64.zip -Force
 
 if ($env:GITHUB_ACTIONS -eq 'true') {
-    $portable = Join-Path $env:RUNNER_TEMP 'WOLF-PDF-Portable-Test'
+    $portable = Join-Path $env:TEMP 'WOLF-PDF-Portable-Test'
     Expand-Archive release/WOLF-PDF-Studio-Portable-x64.zip -DestinationPath $portable
     if (!(Test-Path "$portable/portable.flag")) { throw "Portable marker is missing." }
     Test-WolfLaunch "$portable/WOLF-PDF-Studio.exe"
