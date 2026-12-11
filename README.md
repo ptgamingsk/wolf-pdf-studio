@@ -1,4 +1,4 @@
-# WOLF PDF Studio 1.1.0 – PREMIUM UI
+# WOLF PDF Studio 1.1.1 – PREMIUM REDESIGN
 
 Desktopový projekt pre Windows 11 x64. Vývojár **PTGamingSK – WOLF EDITION**.  
 [Web PTGamingSK](https://ptgamingsk.github.io/)

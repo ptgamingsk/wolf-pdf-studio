@@ -44,7 +44,14 @@ function Test-WolfLaunch([string]$path) {
         throw "Desktop smoke test failed at $path."
     }
 }
-Test-WolfLaunch $exe
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    $env:WOLF_UI_CAPTURES = (New-Item -ItemType Directory -Force release/screenshots).FullName
+}
+try {
+    Test-WolfLaunch $exe
+} finally {
+    Remove-Item Env:WOLF_UI_CAPTURES -ErrorAction SilentlyContinue
+}
 
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (!(Test-Path $iscc)) { throw "Inno Setup 6 is required." }

@@ -18,6 +18,7 @@ import engine as pdf
 import updates
 import winprint
 from printpreview import preview
+import premium
 
 try:
     from tkinterdnd2 import TkinterDnD, DND_FILES
@@ -54,8 +55,9 @@ class Studio:
     def __init__(self, root):
         self.root = root
         root.title(f'{TITLE} {updates.VERSION}  ·  WOLF EDITION')
-        root.geometry('1250x820')
-        root.minsize(880, 590)
+        root.geometry('1200x780')
+        root.minsize(980, 650)
+        self.asset_dir = ASSETS
         self.logo = tk.PhotoImage(file=ASSETS / 'wolf.png').subsample(13, 13)
         root.iconphoto(True, self.logo)
         self.work = tempfile.TemporaryDirectory(prefix='wolf-pdf-')
@@ -93,7 +95,7 @@ class Studio:
         root.bind('<Escape>', lambda _: self.escape())
         if hasattr(root, 'drop_target_register'):
             root.drop_target_register(DND_FILES)
-            root.dnd_bind('<<Drop>>', lambda event: self.open_paths(root.tk.splitlist(event.data)))
+            root.dnd_bind('<<Drop>>', self.drop_files)
         root.after(1400, lambda: self.check_updates(False))
 
     def t(self, sk, cs, en):
@@ -118,39 +120,70 @@ class Studio:
     def parts(self):
         self.style = ttk.Style()
         self.style.theme_use('clam')
-        self.head = ttk.Frame(self.root, padding=(19, 12))
-        self.head.pack(fill='x')
-        ttk.Label(self.head, image=self.logo).pack(side='left', padx=(0, 12))
-        ttk.Label(self.head, text=TITLE, style='Title.TLabel').pack(side='left')
-        ttk.Label(self.head, text='WOLF EDITION', style='Brand.TLabel').pack(side='left', padx=15)
-        self.tools = ttk.Frame(self.root, padding=(12, 5))
-        self.tools.pack(fill='x')
-        self.tabs_ui = ttk.Notebook(self.root)
-        self.tabs_ui.pack(fill='x', padx=12)
+        self.premium = premium.Theme(self)
+        frame = ttk.Frame(self.root)
+        frame.pack(fill='both', expand=True)
+        self.rail = ttk.Frame(frame, style='Rail.TFrame', width=186, padding=(11, 16))
+        self.rail.pack(side='left', fill='y')
+        self.rail.pack_propagate(False)
+        workspace = ttk.Frame(frame)
+        workspace.pack(side='left', fill='both', expand=True)
+        self.tools = ttk.Frame(workspace, style='Header.TFrame', padding=(0, 10, 0, 8))
+        self.tools.pack(fill='x', padx=17)
+        self.tabs_ui = ttk.Notebook(workspace)
+        self.tabs_ui.pack(fill='x', padx=17)
         self.tabs_ui.bind('<<NotebookTabChanged>>', lambda _: self.safe(self.screen))
         self.home = ttk.Frame(self.tabs_ui, height=1)
         self.tabs_ui.add(self.home, text='')
-        self.body = ttk.Frame(self.root)
-        self.body.pack(fill='both', expand=True, padx=12, pady=(10, 0))
+        self.body = ttk.Frame(workspace)
+        self.body.pack(fill='both', expand=True, padx=17, pady=(13, 0))
         self.status = tk.StringVar()
-        ttk.Label(self.root, textvariable=self.status, padding=(16, 7)).pack(fill='x')
+        ttk.Label(workspace, textvariable=self.status, style='Status.TLabel',
+                  padding=(17, 7)).pack(fill='x')
 
     def paint(self):
-        bg, panel, fg, accent = (('#edf1ee', '#fff', '#151c17', '#246c0a') if self.light
-                                 else ('#141816', '#222925', '#ebf5ec', '#53fc18'))
-        self.colors = (bg, panel, fg, accent)
-        self.root.configure(bg=bg)
-        self.style.configure('.', background=bg, foreground=fg, font=('Segoe UI', 10))
-        self.style.configure('TButton', padding=(9, 6), background=panel, borderwidth=0)
-        self.style.configure('TMenubutton', padding=(9, 6), background=panel)
-        self.style.map('TButton', background=[('active', accent)],
-                       foreground=[('active', '#000' if not self.light else '#fff')])
-        self.style.configure('TNotebook', borderwidth=0, background=bg)
-        self.style.configure('TNotebook.Tab', padding=(11, 6), background=panel)
-        self.style.map('TNotebook.Tab', foreground=[('selected', accent)])
-        self.style.configure('Title.TLabel', font=('Segoe UI', 21, 'bold'))
-        self.style.configure('Hero.TLabel', font=('Segoe UI', 29, 'bold'))
-        self.style.configure('Brand.TLabel', foreground=accent, font=('Segoe UI', 10, 'bold'))
+        self.premium.apply()
+        p = self.premium.palette
+        self.colors = (p['base'], p['panel'], p['ink'], p['accent'])
+        self.window_chrome(self.root)
+
+    def window_chrome(self, window):
+        window.configure(bg=self.colors[0])
+        if sys.platform == 'win32':
+            import ctypes as c
+            from ctypes import wintypes as w
+            ancestor = c.windll.user32.GetAncestor
+            ancestor.argtypes = (w.HWND, w.UINT)
+            ancestor.restype = w.HWND
+            hwnd = ancestor(window.winfo_id(), 2)
+            if hwnd:
+                value = w.BOOL(not self.light)
+                c.windll.dwmapi.DwmSetWindowAttribute(c.c_void_p(hwnd), 20, c.byref(value), c.sizeof(value))
+
+    def sidebar(self):
+        t = self.t
+        for child in self.rail.winfo_children():
+            child.destroy()
+        brand = ttk.Frame(self.rail, style='Rail.TFrame')
+        brand.pack(fill='x', pady=(3, 21))
+        ttk.Label(brand, image=self.logo, style='Logo.TLabel').pack(side='left', padx=(0, 6))
+        title = ttk.Frame(brand, style='Rail.TFrame')
+        title.pack(side='left')
+        ttk.Label(title, text='WOLF PDF', style='Logo.TLabel').pack(anchor='w')
+        ttk.Label(title, text='PTGamingSK', style='RailMeta.TLabel').pack(anchor='w')
+        for name, label, action, selected in [
+            ('home', t('Domov','Domů','Home'), lambda: self.tabs_ui.select(self.home), not self.active),
+            ('folder', t('Otvoriť PDF','Otevřít PDF','Open PDF'), self.open_dialog, False),
+            ('file', t('Nové PDF','Nové PDF','New PDF'), self.new, False),
+        ]:
+            button = self.premium.action(self.rail, name, '  '+label, action,
+                                         'Primary.TButton' if selected else 'Rail.TButton',
+                                         'on_accent' if selected else 'muted')
+            button.pack(fill='x', pady=2)
+        ttk.Label(self.rail, text=f'WOLF EDITION · {updates.VERSION}', style='RailMeta.TLabel',
+                  padding=(7,6)).pack(side='bottom', anchor='w')
+        self.premium.action(self.rail, 'theme', '  '+t('Prepnúť motív','Přepnout motiv','Switch theme'),
+                            self.theme, 'Rail.TButton', 'muted').pack(side='bottom', fill='x', pady=6)
 
     def button(self, parent, label, action, **pack):
         widget = ttk.Button(parent, text=label, command=lambda: self.safe(action))
@@ -159,7 +192,10 @@ class Studio:
 
     def dropdown(self, label, actions):
         button = ttk.Menubutton(self.tools, text=label)
-        menu = tk.Menu(button, tearoff=False, bg=self.colors[1], fg=self.colors[2])
+        p = self.premium.palette
+        menu = tk.Menu(button, tearoff=False, bg=p['panel'], fg=p['ink'],
+                       activebackground=p['hover'], activeforeground=p['ink'],
+                       borderwidth=1, font=('Segoe UI', 10))
         for name, action in actions:
             menu.add_command(label=name, command=lambda run=action: self.safe(run))
         button['menu'] = menu
@@ -169,8 +205,6 @@ class Studio:
         t = self.t
         for child in self.tools.winfo_children():
             child.destroy()
-        self.button(self.tools, t('Otvoriť PDF','Otevřít PDF','Open PDF'),
-                    self.open_dialog, side='left', padx=3)
         print_actions = [(t('Tlačiť · Ctrl+P', 'Tisknout · Ctrl+P', 'Print · Ctrl+P'), self.print_pdf)]
         self.dropdown(t('Súbor','Soubor','File'), [
             (t('Prázdne PDF','Prázdné PDF','Blank PDF'), self.new),
@@ -226,6 +260,7 @@ class Studio:
         if self.document:
             self.document.close()
             self.document = None
+        self.sidebar()
         self.toolbar()
         if self.active:
             self.viewer()
@@ -233,22 +268,18 @@ class Studio:
             self.home_screen()
 
     def home_screen(self):
-        t = self.t
-        card = ttk.Frame(self.body, padding=(43, 35))
-        card.pack(fill='both', expand=True)
-        ttk.Label(card, text=t('Pracovný priestor pre PDF','Pracovní prostor pro PDF',
-                              'Your PDF workspace'), style='Hero.TLabel').pack(anchor='w')
-        ttk.Label(card, text=t('Presuň PDF do okna alebo ho vyber zo súborov.',
-                              'Přetáhni PDF do okna nebo ho vyber ze souborů.',
-                              'Drop a PDF here or choose a file.')).pack(anchor='w', pady=(7, 18))
-        self.button(card, t('Otvoriť dokument','Otevřít dokument','Open document'),
-                    self.open_dialog, anchor='w')
-        ttk.Label(card, text=t('Naposledy otvorené','Naposledy otevřené','Recent files'),
-                  style='Brand.TLabel').pack(anchor='w', pady=(32, 10))
-        for name in self.recent:
-            self.button(card, Path(name).name + '   ·   ' + str(Path(name).parent),
-                        lambda path=name: self.open_paths([path]), anchor='w', pady=2)
+        premium.home(self)
         self.status.set('PTGamingSK – WOLF EDITION   ·   ' + updates.VERSION)
+
+    def forget_recent(self, path):
+        if path in self.recent:
+            self.recent.remove(path)
+            self.persist()
+            self.screen()
+
+    def drop_files(self, event):
+        self.open_paths(self.root.tk.splitlist(event.data))
+        return getattr(event, 'action', 'copy')
 
     def viewer(self):
         t = self.t
@@ -274,7 +305,7 @@ class Studio:
         vertical.pack(side='right', fill='y')
         horizontal = ttk.Scrollbar(area, orient='horizontal')
         horizontal.pack(side='bottom', fill='x')
-        self.canvas = tk.Canvas(area, bg=self.colors[1], highlightthickness=0,
+        self.canvas = tk.Canvas(area, bg=self.premium.palette['paper'], highlightthickness=0,
                                 yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
         self.canvas.pack(fill='both', expand=True)
         vertical['command'] = self.canvas.yview
@@ -613,6 +644,7 @@ class Studio:
 
     def details(self, title, items):
         window = tk.Toplevel(self.root)
+        self.window_chrome(window)
         window.title(title)
         window.geometry('520x570')
         window.transient(self.root)
@@ -646,6 +678,7 @@ class Studio:
 
     def thumbnails(self):
         window = tk.Toplevel(self.root)
+        self.window_chrome(window)
         window.title(self.t('Náhľady','Náhledy','Thumbnails'))
         window.transient(self.root)
         window.grab_set()
@@ -837,10 +870,46 @@ class Studio:
         self.root.after(100, poll)
 
 
+def capture_window(window, name):
+    import ctypes as c
+    from ctypes import wintypes as w
+    from PIL import ImageGrab
+
+    window.update()
+    ancestor = c.windll.user32.GetAncestor
+    ancestor.argtypes = (w.HWND, w.UINT)
+    ancestor.restype = w.HWND
+    handle = ancestor(window.winfo_id(), 2)
+    with ImageGrab.grab(window=handle) as picture:
+        if picture.width < 400 or picture.height < 300 or all(
+                low == high for low, high in picture.getextrema()):
+            raise RuntimeError(f'Invalid screenshot: {name}')
+        picture.save(Path(os.environ['WOLF_UI_CAPTURES']) / name)
+
+
+def capture_workspace(root, studio):
+    folder = Path(studio.work.name) / 'verify-ui'
+    folder.mkdir()
+    files = [folder / name for name in ('Príručka WOLF PDF Studio.pdf', 'Poznámky k vydaniu.pdf')]
+    for file in files:
+        pdf.empty(file)
+    studio.recent = [str(file) for file in files]
+    studio.persist()
+    studio.screen()
+    capture_window(root, 'WOLF-PDF-Studio-1.1.1-Domov.png')
+    studio.forget_recent(str(files[1]))
+    assert files[1].is_file()
+    assert json.loads(CONFIG.read_text(encoding='utf-8'))['recent'] == [str(files[0])]
+    studio.recent.clear()
+    studio.persist()
+
+
 def desktop_smoke(root, studio):
     if sys.platform == 'win32' and not hasattr(root, 'drop_target_register'):
         raise RuntimeError('Frozen drag-and-drop component unavailable.')
     root.update()
+    if os.environ.get('WOLF_UI_CAPTURES'):
+        capture_workspace(root, studio)
     studio.new()
     studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .2)], 'WOLF PDF'))
     assert 'WOLF PDF' in pdf.page_text(studio.document, 0)
@@ -848,6 +917,11 @@ def desktop_smoke(root, studio):
     assert any(isinstance(child, ttk.Button) and child.cget('text') == print_label
                for child in studio.tools.winfo_children())
     assert root.bind('<Control-p>')
+    if os.environ.get('WOLF_UI_CAPTURES'):
+        studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .26)], 'Náhľad pracovného priestoru'))
+        studio.fit()
+        capture_window(root, 'WOLF-PDF-Studio-1.1.1-Dokument.png')
+        studio.history(-1)
     if sys.platform == 'win32':
         from contextlib import nullcontext
         from unittest.mock import patch
@@ -858,6 +932,9 @@ def desktop_smoke(root, studio):
             for child in root.winfo_children():
                 if isinstance(child, tk.Toplevel):
                     opened.append(child.title())
+                    if os.environ.get('WOLF_UI_CAPTURES'):
+                        # The preview has entered its modal loop after rendering.
+                        capture_window(child, 'WOLF-PDF-Studio-1.1.1-Tlac.png')
                     child.destroy()
 
         with patch.object(winprint, 'choose_printer', return_value=nullcontext(1)), \

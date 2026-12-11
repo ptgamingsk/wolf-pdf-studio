@@ -17,6 +17,7 @@ def preview(studio, dc):
     name = studio.active.name
     paper = winprint.Paper.from_dc(dc)
     window = tk.Toplevel(root)
+    studio.window_chrome(window)
     window.title(title)
     window.transient(root)
     window.resizable(False, False)

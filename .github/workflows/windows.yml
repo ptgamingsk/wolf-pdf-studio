@@ -46,4 +46,5 @@ jobs:
             release/WOLF-PDF-Studio-Setup-x64.exe
             release/WOLF-PDF-Studio-Portable-x64.zip
             release/SHA256SUMS.txt
+            release/screenshots/*.png
           if-no-files-found: error
