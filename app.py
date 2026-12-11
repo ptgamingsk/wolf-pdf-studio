@@ -16,6 +16,8 @@ from PIL import ImageTk
 from pypdf.constants import UserAccessPermissions as Permissions
 import engine as pdf
 import updates
+import winprint
+from printpreview import preview
 
 try:
     from tkinterdnd2 import TkinterDnD, DND_FILES
@@ -84,6 +86,7 @@ class Studio:
         root.protocol('WM_DELETE_WINDOW', self.exit)
         root.bind('<Control-o>', lambda _: self.safe(self.open_dialog))
         root.bind('<Control-s>', lambda _: self.safe(self.save_copy))
+        root.bind('<Control-p>', lambda _: self.safe(self.print_pdf))
         root.bind('<Control-z>', lambda _: self.safe(lambda: self.history(-1)))
         root.bind('<Control-y>', lambda _: self.safe(lambda: self.history(1)))
         root.bind('<F11>', lambda _: self.fullscreen())
@@ -168,15 +171,19 @@ class Studio:
             child.destroy()
         self.button(self.tools, t('Otvoriť PDF','Otevřít PDF','Open PDF'),
                     self.open_dialog, side='left', padx=3)
+        print_actions = [(t('Tlačiť · Ctrl+P', 'Tisknout · Ctrl+P', 'Print · Ctrl+P'), self.print_pdf)]
         self.dropdown(t('Súbor','Soubor','File'), [
             (t('Prázdne PDF','Prázdné PDF','Blank PDF'), self.new),
             (t('Zlúčiť PDF v zadanom poradí','Sloučit PDF v zadaném pořadí','Merge PDFs in specified order'), self.merge),
             (t('JPG / PNG na PDF','JPG / PNG do PDF','JPG / PNG to PDF'), self.from_images),
             (t('Office na PDF','Office do PDF','Office to PDF'), self.from_office),
-            (t('OCR obrázka','OCR obrázku','Image OCR'), lambda: self.ocr(True))])
+            (t('OCR obrázka','OCR obrázku','Image OCR'), lambda: self.ocr(True))] +
+                      (print_actions if self.active else []))
         if self.active:
             self.button(self.tools, t('Uložiť kópiu','Uložit kopii','Save copy'),
                         self.save_copy, side='left', padx=3)
+            self.button(self.tools, t('Tlačiť', 'Tisknout', 'Print'),
+                        self.print_pdf, side='left', padx=3)
             self.dropdown(t('Úpravy','Úpravy','Edit'), [
                 (name, lambda tool=kind: self.select_mark(tool)) for kind, name in self.mark_names()
             ] + [(t('Späť','Zpět','Undo'), lambda: self.history(-1)),
@@ -726,10 +733,17 @@ class Studio:
             self.staged(dest, save)
 
     def print_pdf(self):
+        if not self.active or not self.document:
+            return
         self.permission(Permissions.PRINT)
-        if sys.platform != 'win32':
-            raise OSError('Windows print handler required.')
-        os.startfile(str(self.active.path), 'print')
+        try:
+            with winprint.choose_printer(self.root.winfo_id()) as dc:
+                if dc:
+                    preview(self, dc)
+        except winprint.NoPrinterError:
+            mb.showerror(TITLE, self.t('Windows nemá dostupnú tlačiareň.',
+                                       'Windows nemá dostupnou tiskárnu.',
+                                       'Windows has no available printer.'), parent=self.root)
 
     def secret(self, sk, cs, en):
         return sd.askstring(TITLE, self.t(sk, cs, en), show='•')
@@ -830,6 +844,27 @@ def desktop_smoke(root, studio):
     studio.new()
     studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .2)], 'WOLF PDF'))
     assert 'WOLF PDF' in pdf.page_text(studio.document, 0)
+    print_label = studio.t('Tlačiť', 'Tisknout', 'Print')
+    assert any(isinstance(child, ttk.Button) and child.cget('text') == print_label
+               for child in studio.tools.winfo_children())
+    assert root.bind('<Control-p>')
+    if sys.platform == 'win32':
+        from contextlib import nullcontext
+        from unittest.mock import patch
+        paper = winprint.Paper(2480, 3508, 40, 50, 2400, 3408, 300, 300)
+        opened = []
+
+        def close_preview():
+            for child in root.winfo_children():
+                if isinstance(child, tk.Toplevel):
+                    opened.append(child.title())
+                    child.destroy()
+
+        with patch.object(winprint, 'choose_printer', return_value=nullcontext(1)), \
+                patch.object(winprint.Paper, 'from_dc', return_value=paper):
+            root.after_idle(close_preview)
+            studio.print_pdf()
+        assert opened == [studio.t('Náhľad pred tlačou', 'Náhled před tiskem', 'Print preview')]
     studio.history(-1)
     assert not pdf.page_text(studio.document, 0)
     studio.history(1)

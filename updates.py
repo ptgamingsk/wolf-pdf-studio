@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 ASSETS = Path(__file__).parent / 'assets'
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 SETUP = 'WOLF-PDF-Studio-Setup-x64.exe'
 
 

@@ -1,4 +1,4 @@
-# WOLF PDF Studio 1.0.0
+# WOLF PDF Studio 1.1.0 – PREMIUM UI
 
 Desktopový projekt pre Windows 11 x64. Vývojár **PTGamingSK – WOLF EDITION**.  
 [Web PTGamingSK](https://ptgamingsk.github.io/)
@@ -17,11 +17,17 @@ PDF môžeš otvoriť tlačidlom **Otvoriť PDF**, skratkou `Ctrl+O`, potiahnut�
 
 Pri úpravách vyber nástroj z ponuky **Úpravy** a klikni alebo ťahaj po strane. **Uložiť kópiu** vytvorí nový súbor. `Ctrl+Z` a `Ctrl+Y` prechádzajú posledných 12 stavov dokumentu. Pri kopírovaní textu sa kopíruje aktuálna strana. Kláves `F11` prepína celú obrazovku.
 
+## Tlač PDF vo Windows
+
+Otvor PDF a použi **Tlačiť** na paneli, **Súbor → Tlačiť** alebo **Ctrl+P**. V systémovom dialógu zvoľ tlačiareň, papier a orientáciu. Možnosti ovládača zahŕňajú farebný režim, ak ho tlačiareň podporuje. Po potvrdení sa otvorí náhľad so skutočnými rozmermi a tlačovou oblasťou vybranej tlačiarne.
+
+V náhľade môžeš vybrať všetky strany, aktuálnu stranu alebo rozsah, nastaviť kópie, mierku a čiernobiely výstup. Kliknutím na **Tlačiť** odošleš strany priamo do Windows tlačového systému. Strany sa vykresľujú po jednej s rozlíšením do 300 DPI. Pri skutočnej veľkosti sa obsah mimo tlačovej oblasti oreže.
+
 ## Funkcie a hranice
 
 | Oblasť | Rozsah |
 | --- | --- |
-| Čítačka | Karty, nedávne súbory, PDF záložky, náhľady po šiestich, približovanie, posun v rámci strany, vyhľadávanie v textovej vrstve a kopírovanie textu strany. Windows tlač používa príkaz `print` priradeného PDF prehliadača a vyžaduje jeho podporu. |
+| Čítačka | Karty, nedávne súbory, PDF záložky, náhľady po šiestich, približovanie, posun v rámci strany, vyhľadávanie v textovej vrstve a kopírovanie textu strany. Natívna Windows tlač s náhľadom aktuálneho dokumentu. |
 | Úpravy | Text, obrázky, poznámky PDF, vyznačenie obdĺžnika, kreslenie, vodoznak strany, vizuálny podpis z JPG alebo PNG. Vizuálny podpis je grafika. Pri označení rotovanej strany s anotáciami aplikácia úpravu odmietne, aby nevznikol posun existujúcich anotácií. |
 | Práca so stranami | Prázdne PDF, zlúčenie, rozdelenie po stranách, otáčanie, odstránenie, presun, export rozsahov a bezstratová kompresia obsahových streamov s odstránením duplicít. Úspora miesta závisí od zdrojového PDF. |
 | Konverzia | JPG/PNG na PDF, aktuálna strana na PNG, PDF na TXT a textový DOCX. Word, Excel a PowerPoint na PDF používa lokálnu inštaláciu LibreOffice. Word export prenáša text a členenie na strany. |
