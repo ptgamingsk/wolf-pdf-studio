@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+dist/
+build/
+release/
+*.spec
+*.pfx
+*private*.pem
