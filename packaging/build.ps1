@@ -46,11 +46,17 @@ function Test-WolfLaunch([string]$path) {
 }
 if ($env:GITHUB_ACTIONS -eq 'true') {
     $env:WOLF_UI_CAPTURES = (New-Item -ItemType Directory -Force release/screenshots).FullName
+    python packaging/display_mode.py 1920 1080
+    Assert-Exit "Configure Full HD display"
 }
 try {
     Test-WolfLaunch $exe
 } finally {
-    Remove-Item Env:WOLF_UI_CAPTURES -ErrorAction SilentlyContinue
+    if (Test-Path Env:WOLF_UI_CAPTURES) {
+        Remove-Item Env:WOLF_UI_CAPTURES
+        python packaging/display_mode.py reset
+        Assert-Exit "Restore Windows display"
+    }
 }
 
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

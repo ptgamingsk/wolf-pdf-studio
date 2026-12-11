@@ -1,5 +1,5 @@
 #define AppName "WOLF PDF Studio"
-#define AppVersion "1.1.2"
+#define AppVersion "1.1.3"
 [Setup]
 AppId={{BA94C020-3622-4E2C-AE50-995CCC1090CF}
 AppName={#AppName}
