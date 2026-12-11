@@ -12,7 +12,7 @@ def splash_screen(root, logo):
     splash.geometry(f'{width}x{height}+{left}+{top}')
     canvas = tk.Canvas(splash, bg='#101211', highlightthickness=1, highlightbackground='#343e36')
     canvas.pack(fill='both', expand=True)
-    splash.brand = tk.PhotoImage(master=splash, file=logo).subsample(6, 6)
+    splash.brand = tk.PhotoImage(master=splash, file=logo)
     canvas.create_image(width//2, 65, image=splash.brand)
     canvas.create_text(width//2, 133, text='WOLF PDF Studio', fill='#f0f5f1',
                        font=('Segoe UI', 22, 'bold'))
@@ -25,13 +25,11 @@ def splash_screen(root, logo):
 
 
 def present(root, splash):
-    # Windows must map the widgets to produce the first frame. Keep the main
-    # window transparent through that mapping, then present it in one step.
+    # Finish geometry while withdrawn and map the completed window directly.
+    # A temporary alpha layer causes a slow synchronous map on Windows.
     root.update_idletasks()
-    root.attributes('-alpha', 0.0)
     root.deiconify()
-    root.update()
-    root.attributes('-alpha', 1.0)
+    root.update_idletasks()
     if splash:
         splash.destroy()
     root.update()

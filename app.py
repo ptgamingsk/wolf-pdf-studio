@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tkinter import filedialog as fd, messagebox as mb, simpledialog as sd, ttk
 
-from PIL import ImageTk
 import updates
 import premium
 from startup import splash_screen, present
@@ -90,7 +89,7 @@ class Studio:
         root.geometry(f'{width}x{height}+12+12')
         root.minsize(980, 650)
         self.asset_dir = ASSETS
-        self.logo = tk.PhotoImage(file=ASSETS / 'wolf.png').subsample(13, 13)
+        self.logo = tk.PhotoImage(file=ASSETS / 'wolf-icon.png')
         root.iconphoto(True, self.logo)
         self.work = tempfile.TemporaryDirectory(prefix='wolf-pdf-')
         self.settings = {}
@@ -144,7 +143,6 @@ class Studio:
         if hasattr(root, 'drop_target_register'):
             root.drop_target_register(DND_FILES)
             root.dnd_bind('<<Drop>>', self.drop_files)
-        root.after(1400, lambda: self.check_updates(False))
 
     def t(self, sk, cs, en):
         return (sk, cs, en)[self.lang]
@@ -561,6 +559,7 @@ class Studio:
         if key != self.render_key:
             with pdf.render(self.document, tab.index, key[1]) as image:
                 self.size = image.size
+                from PIL import ImageTk
                 self.preview = ImageTk.PhotoImage(image, master=self.root)
             self.render_key = key
         self.zoom_label.set(f'{round(100 * self.size[0] / baseline)}%')
@@ -978,6 +977,7 @@ class Studio:
         self.thumbnail_items = {}
 
     def refresh_thumbnails(self):
+        from PIL import ImageTk
         index = self.active.index
         start = index // 6 * 6
         if start != self.thumbnail_start:
@@ -1191,9 +1191,9 @@ def capture_home(root, studio):
     studio.recent = [str(file) for file in files]
     studio.persist()
     studio.screen()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.4-Domov.png')
+    capture_window(root, 'WOLF-PDF-Studio-1.1.5-Domov.png')
     studio.theme()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.4-Svetly.png')
+    capture_window(root, 'WOLF-PDF-Studio-1.1.5-Svetly.png')
     studio.theme()
     studio.toggle_navigation()
     assert studio.rail_mode == 1
@@ -1217,7 +1217,7 @@ def full_hd_workspace(root, studio):
     writer = pdf.PdfWriter()
     writer.add_blank_page(595, 842)
     writer.add_blank_page(842, 595)
-    pdf.add_mark(writer, 0, 'text', [(.19, .2)], 'WOLF PDF Studio 1.1.4')
+    pdf.add_mark(writer, 0, 'text', [(.19, .2)], 'WOLF PDF Studio 1.1.5')
     pdf.add_mark(writer, 1, 'text', [(.19, .2)], 'Landscape')
     pdf.write(writer, fixture)
     studio.fullscreen()
@@ -1248,7 +1248,7 @@ def full_hd_workspace(root, studio):
     studio.toggle_tools()
     root.update()
     studio.fit()
-    capture_window(root, 'WOLF-PDF-Studio-1.1.4-Pracovny-priestor-1920x1080.png', minimum=(1920,1080))
+    capture_window(root, 'WOLF-PDF-Studio-1.1.5-Pracovny-priestor-1920x1080.png', minimum=(1920,1080))
     studio.close_tab()
     studio.fullscreen()
     root.update()
@@ -1267,6 +1267,35 @@ def desktop_smoke(root, studio):
     root.after(12, lambda: ready.append(True))
     worker = studio.background(lambda: (sleep(.06), threading.get_ident())[1])
     assert worker != threading.get_ident() and ready == [True]
+    if sys.platform == 'win32':
+        from unittest.mock import patch
+        network_started = threading.Event()
+        network_release = threading.Event()
+        finished = tk.BooleanVar(root)
+        responsive = []
+
+        def slow_check():
+            network_started.set()
+            if not network_release.wait(4):
+                raise TimeoutError('Update test did not get a Tk event while network I/O was pending.')
+            return None
+
+        def release_network():
+            responsive.append(network_started.is_set() and studio.updating)
+            network_release.set()
+
+        def wait_for_update():
+            if studio.updating:
+                root.after(20, wait_for_update)
+            else:
+                finished.set(True)
+
+        with patch.object(updates, 'releases', side_effect=slow_check):
+            studio.check_updates(False)
+            root.after(80, release_network)
+            root.after(20, wait_for_update)
+            root.wait_variable(finished)
+        assert responsive == [True]
     studio.new()
     studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .2)], 'WOLF PDF'))
     assert 'WOLF PDF' in pdf.page_text(studio.document, 0)
@@ -1277,14 +1306,14 @@ def desktop_smoke(root, studio):
     if os.environ.get('WOLF_UI_CAPTURES'):
         studio.change(lambda w: pdf.add_mark(w, 0, 'text', [(.2, .26)], 'Náhľad pracovného priestoru'))
         studio.fit()
-        capture_window(root, 'WOLF-PDF-Studio-1.1.4-Dokument.png')
+        capture_window(root, 'WOLF-PDF-Studio-1.1.5-Dokument.png')
         settings = next(child for child in studio.tools.winfo_children()
                         if isinstance(child, ttk.Button) and 'Nastavenia' in child.cget('text'))
         settings.invoke()
         menu_window = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))
         try:
             assert menu_window.grab_current() == menu_window
-            capture_window(menu_window, 'WOLF-PDF-Studio-1.1.4-Menu.png', minimum=(150, 100))
+            capture_window(menu_window, 'WOLF-PDF-Studio-1.1.5-Menu.png', minimum=(150, 100))
         finally:
             menu_window.destroy()
         assert studio.zoom_label.get().endswith('%') and 0 in studio.thumbnail_items
@@ -1307,7 +1336,7 @@ def desktop_smoke(root, studio):
                     opened.append(child.title())
                     if os.environ.get('WOLF_UI_CAPTURES'):
                         # The preview has entered its modal loop after rendering.
-                        capture_window(child, 'WOLF-PDF-Studio-1.1.4-Tlac.png')
+                        capture_window(child, 'WOLF-PDF-Studio-1.1.5-Tlac.png')
                     child.destroy()
 
         with patch.object(winprint, 'choose_printer', return_value=nullcontext(1)), \
@@ -1341,9 +1370,9 @@ def main():
         format='%(asctime)s %(levelname)s %(message)s')
     root = Root()
     root.withdraw()
-    splash = splash_screen(root, ASSETS / 'wolf.png')
+    splash = splash_screen(root, ASSETS / 'wolf-splash.png')
     if smoke and os.environ.get('WOLF_UI_CAPTURES'):
-        capture_window(splash, 'WOLF-PDF-Studio-1.1.4-Splash.png', minimum=(400, 200))
+        capture_window(splash, 'WOLF-PDF-Studio-1.1.5-Splash.png', minimum=(400, 200))
     studio = Studio(root)
     present(root, splash)
     if probe:
@@ -1354,6 +1383,7 @@ def main():
     if smoke:
         desktop_smoke(root, studio)
         return
+    root.after(1400, lambda: studio.check_updates(False))
     if sys.argv[1:]:
         root.after_idle(lambda: studio.open_paths(sys.argv[1:]))
     root.mainloop()

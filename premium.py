@@ -1,10 +1,9 @@
 """WOLF EDITION desktop theme, vector icons, and home workspace."""
+import json
 from pathlib import Path
-from xml.etree import ElementTree
 import tkinter as tk
 from tkinter import ttk
 
-from PIL import Image, ImageDraw, ImageTk
 
 
 DARK = {
@@ -20,44 +19,30 @@ LIGHT = {
     'hero': '#dceee0', 'art': '#c4dfc8', 'paper': '#dce4de',
 }
 
-SVG = "{http://www.w3.org/2000/svg}"
-
-
 class Theme:
     def __init__(self, studio):
         self.studio = studio
         self.style = studio.style
-        self.tiles = {}
-        self.icons = {}
+        self.images = {}
         self.elements = set()
-        catalog = ElementTree.parse(studio.asset_dir / "tools.svg").getroot()
-        self.vectors = {node.attrib["id"]: node for node in catalog.findall(SVG + "symbol")}
+        self.assets = json.loads((studio.asset_dir / 'ui-images.json').read_text(encoding='ascii'))
 
-    def icon(self, name, tone='accent', size=22):
-        key = (name, self.palette[tone], size)
-        if key not in self.icons:
-            art = Image.new('RGBA', (96, 96))
-            pen = ImageDraw.Draw(art)
-            symbol = self.vectors[name]
-            for line in symbol.findall(SVG + "polyline"):
-                coordinates = [tuple(int(value)*4 for value in point.split(','))
-                               for point in line.attrib['points'].split()]
-                pen.line(coordinates, fill=key[1], width=7, joint='curve')
-                for x, y in (coordinates[0], coordinates[-1]):
-                    pen.ellipse((x-3, y-3, x+3, y+3), fill=key[1])
-            self.icons[key] = ImageTk.PhotoImage(art.resize((size, size), Image.Resampling.LANCZOS),
-                                                 master=self.studio.root)
-        return self.icons[key]
+    def image(self, key):
+        if key not in self.images:
+            self.images[key] = tk.PhotoImage(master=self.studio.root, data=self.assets[key])
+        return self.images[key]
+
+    def icon(self, name, tone='accent'):
+        return self.image(f'icon:{name}:{self.palette[tone]}')
 
     def rounded(self, color, edge):
-        key = (color, edge)
-        if key not in self.tiles:
-            shape = Image.new('RGBA', (48, 48))
-            ImageDraw.Draw(shape).rounded_rectangle((1,1,46,46), radius=19, fill=color,
-                                                    outline=edge, width=2)
-            self.tiles[key] = ImageTk.PhotoImage(shape.resize((24,24), Image.Resampling.LANCZOS),
-                                                 master=self.studio.root)
-        return self.tiles[key]
+        return self.image(f'tile:{color}:{edge}')
+
+    def hero_logo(self):
+        if 'hero' not in self.images:
+            self.images['hero'] = tk.PhotoImage(master=self.studio.root,
+                                               file=self.studio.asset_dir / 'wolf-hero.png')
+        return self.images['hero']
 
     def button(self, style, color, hover, border, ink, padding, font):
         element = style.replace('.TButton', '') + '.surface.' + ('light' if self.studio.light else 'dark')
@@ -143,8 +128,7 @@ def home(studio, parent):
     p = theme.palette
     hero = tk.Canvas(parent, height=190, bg=p['base'], highlightthickness=0)
     hero.pack(fill='x', pady=(0, 16))
-    with Image.open(studio.asset_dir / 'wolf.png') as art:
-        wolf = ImageTk.PhotoImage(art.resize((110,110), Image.Resampling.LANCZOS), master=hero)
+    wolf = theme.hero_logo()
     hero.logo = wolf
     open_button = theme.action(hero, 'folder', t('  Otvoriť PDF','  Otevřít PDF','  Open PDF'),
                                studio.open_dialog, 'Primary.TButton','on_accent')

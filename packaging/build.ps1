@@ -60,7 +60,7 @@ try {
 }
 
 if ($env:GITHUB_ACTIONS -eq 'true') {
-    python packaging/benchmark_startup.py $exe release/WOLF-PDF-Studio-1.1.4-startup-benchmark.json
+    python packaging/benchmark_startup.py $exe release/WOLF-PDF-Studio-1.1.5-startup-benchmark.json
     Assert-Exit "Compare frozen startup performance"
 }
 

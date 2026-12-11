@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 
 
 ASSETS = Path(__file__).parent / 'assets'
-VERSION = '1.1.4'
+VERSION = '1.1.5'
 SETUP = 'WOLF-PDF-Studio-Setup-x64.exe'
 
 

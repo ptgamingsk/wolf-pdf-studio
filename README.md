@@ -1,4 +1,4 @@
-# WOLF PDF Studio 1.1.4 – PERFORMANCE & STABILITY
+# WOLF PDF Studio 1.1.5 – STARTUP PERFORMANCE FIX
 
 Desktopový projekt pre Windows 11 x64. Vývojár **PTGamingSK – WOLF EDITION**.  
 [Web PTGamingSK](https://ptgamingsk.github.io/)
@@ -101,3 +101,10 @@ PySide6 je technicky použiteľný, ale prechod by zasiahol prepojenie kariet, a
 
 
 Novootvorené PDF sa zobrazí v režime **Celá strana** a hlavná navigácia sa skryje. Ikona vpravo hore ju znovu zobrazí. Spodná lišta ponúka režimy Celá strana, Prispôsobiť šírke a Skutočná veľkosť. Priblíženie možno meniť aj cez Ctrl + koliesko nad PDF. Aplikácia si pamätá panely náhľadov a nástrojov, šírku navigácie a jej posledné rozbalenie. Voľba mierky zostáva v otvorenej karte. Pri každom novom otvorení má prednosť zobrazenie celej strany.
+
+
+## Profil štartu 1.1.5
+
+Windows workflow meria čas od spustenia x64 EXE po prijatie prvého príkazu na zobrazenej domovskej obrazovke. Porovnanie používa samostatne zostavené, rovnako inštrumentované verzie 1.1.4 a 1.1.5, prázdne profily a rovnaký runner. Uvádza prvý beh každého EXE a medián piatich opakovaných štartov. Cache Windows sa nevyprázdňuje, takže prvý beh nie je štart bezprostredne po reštarte systému.
+
+Katalóg PNG sa vytvára pri vývoji príkazom `python packaging/build_ui_assets.py` z pôvodného loga, farebných paliet a SVG. Obe farebné témy používajú tie isté pôvodné zdroje. Pillow a PDF jadro sa načítajú podľa potreby pri práci s dokumentom.
