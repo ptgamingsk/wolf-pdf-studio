@@ -1332,8 +1332,9 @@ def desktop_smoke(root, studio):
         opened = []
 
         def close_preview():
+            title = studio.t('Náhľad pred tlačou', 'Náhled před tiskem', 'Print preview')
             for child in root.winfo_children():
-                if isinstance(child, tk.Toplevel) and child.winfo_viewable():
+                if isinstance(child, tk.Toplevel) and child.title() == title:
                     opened.append(child.title())
                     if os.environ.get('WOLF_UI_CAPTURES'):
                         # The preview has entered its modal loop after rendering.
@@ -1385,7 +1386,14 @@ def main():
         root.mainloop()
         return
     if smoke:
-        desktop_smoke(root, studio)
+        try:
+            desktop_smoke(root, studio)
+        except Exception:
+            import traceback
+            target = Path(os.environ.get('RUNNER_TEMP', tempfile.gettempdir())) / 'wolf-pdf-smoke.txt'
+            target.write_text(traceback.format_exc(), encoding='utf-8')
+            root.destroy()
+            raise SystemExit(1)
         return
     root.after(1400, lambda: studio.check_updates(False))
     if sys.argv[1:]:

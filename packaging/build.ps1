@@ -45,6 +45,7 @@ function Test-WolfLaunch([string]$path) {
         throw "Desktop smoke test timed out at $path."
     }
     if ($process.ExitCode -ne 0 -or !(Test-Path $smokeLog) -or (Get-Content $smokeLog -Raw) -ne "OK") {
+        if (Test-Path $smokeLog) { Get-Content $smokeLog }
         throw "Desktop smoke test failed at $path."
     }
 }
