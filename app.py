@@ -187,13 +187,23 @@ class Studio:
         self.premium.action(self.rail, 'theme', '  '+t('Prepnúť motív','Přepnout motiv','Switch theme'),
                             self.theme, 'Rail.TButton', 'muted').pack(side='bottom', fill='x', pady=6)
 
+        self.dropdown(t('Nastavenia','Nastavení','Settings'), [
+            ('Slovenčina', lambda: self.set_lang(0)), ('Čeština', lambda: self.set_lang(1)),
+            ('English', lambda: self.set_lang(2)),
+            (t('Prepnúť motív','Přepnout motiv','Switch theme'), self.theme),
+            (t('Celá obrazovka','Celá obrazovka','Full screen'), self.fullscreen),
+            (t('WOLF Update · Skontrolovať','WOLF Update · Zkontrolovat','WOLF Update · Check now'),
+             lambda: self.check_updates(True)),
+            (t('WOLF Update · História','WOLF Update · Historie','WOLF Update · History'), self.update_history),
+            ('PTGamingSK – WOLF EDITION', lambda: webbrowser.open('https://ptgamingsk.github.io/'))], parent=self.rail)
+
     def button(self, parent, label, action, **pack):
         widget = ttk.Button(parent, text=label, width=0, command=lambda: self.safe(action))
         widget.pack(**pack)
         return widget
 
-    def dropdown(self, label, actions):
-        button = ttk.Menubutton(self.tools, text=label, width=0)
+    def dropdown(self, label, actions, parent=None):
+        button = ttk.Menubutton(parent or self.tools, text=label, width=0)
         p = self.premium.palette
         menu = tk.Menu(button, tearoff=False, bg=p['panel'], fg=p['ink'],
                        activebackground=p['hover'], activeforeground=p['ink'],
@@ -201,7 +211,10 @@ class Studio:
         for name, action in actions:
             menu.add_command(label=name, command=lambda run=action: self.safe(run))
         button['menu'] = menu
-        button.pack(side='left', padx=3)
+        if parent is None:
+            button.pack(side='left', padx=2)
+        else:
+            button.pack(side='bottom', fill='x', padx=3, pady=3)
 
     def toolbar(self):
         t = self.t
@@ -237,20 +250,11 @@ class Studio:
                 (t('Text dokumentu','Text dokumentu','Document text'), lambda: self.text_export(False)),
                 (t('Word (text)','Word (text)','Word (text)'), lambda: self.text_export(True)),
                 (t('Tlačiť PDF','Tisknout PDF','Print PDF'), self.print_pdf)])
-            self.dropdown('WOLF Security', [
+            self.dropdown(t('Ochrana','Ochrana','Security'), [
                 (t('Šifrovať kópiu','Šifrovat kopii','Encrypt copy'), self.protect),
                 (t('Odomknúť kópiu','Odemknout kopii','Unlock copy'), self.unlock)])
             self.button(self.tools, 'OCR', lambda: self.ocr(False), side='left', padx=3)
             self.button(self.tools, '×', self.close_tab, side='left', padx=3)
-        self.dropdown(t('Nastavenia','Nastavení','Settings'), [
-            ('Slovenčina', lambda: self.set_lang(0)), ('Čeština', lambda: self.set_lang(1)),
-            ('English', lambda: self.set_lang(2)),
-            (t('Prepnúť motív','Přepnout motiv','Switch theme'), self.theme),
-            (t('Celá obrazovka','Celá obrazovka','Full screen'), self.fullscreen),
-            (t('WOLF Update · Skontrolovať','WOLF Update · Zkontrolovat','WOLF Update · Check now'),
-             lambda: self.check_updates(True)),
-            (t('WOLF Update · História','WOLF Update · Historie','WOLF Update · History'), self.update_history),
-            ('PTGamingSK – WOLF EDITION', lambda: webbrowser.open('https://ptgamingsk.github.io/'))])
 
     def screen(self):
         selected = self.tabs_ui.select()

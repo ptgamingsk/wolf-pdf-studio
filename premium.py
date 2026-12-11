@@ -76,9 +76,10 @@ class Theme:
         self.style.layout(style, [(element, {'sticky':'nsew', 'children': [
             ('Button.padding', {'sticky':'nsew', 'children': [('Button.label', {'sticky':'nsew'})]})
         ]})])
-        self.style.configure(style, padding=padding, foreground=ink, font=font,
+        self.style.configure(style, padding=padding, foreground=ink, background=p['base'], font=font,
                              anchor='w' if style in ('Rail.TButton','Card.TButton','Recent.TButton') else 'center')
-        self.style.map(style, foreground=[('disabled', p['muted'])])
+        self.style.map(style, foreground=[('disabled', p['muted'])],
+                       background=[('active', p['base']), ('pressed', p['base'])])
 
     def apply(self):
         p = self.palette = LIGHT if self.studio.light else DARK
@@ -103,7 +104,7 @@ class Theme:
                     ('Segoe UI', 10, 'bold'))
         self.button('Recent.TButton', p['panel'], p['hover'], p['edge'], p['ink'], (12,8), font)
         self.button('Drop.TButton', p['hero'], p['hover'], p['art'], p['ink'], (13,16), font)
-        s.configure('TMenubutton', background=p['panel'], padding=(10,7), borderwidth=0, relief='flat')
+        s.configure('TMenubutton', background=p['panel'], padding=(7,7), borderwidth=0, relief='flat')
         s.map('TMenubutton', background=[('active',p['hover']), ('pressed',p['hover'])])
         s.configure('TNotebook', background=p['base'], borderwidth=0, tabmargins=0,
                     lightcolor=p['base'], darkcolor=p['base'], bordercolor=p['base'])
