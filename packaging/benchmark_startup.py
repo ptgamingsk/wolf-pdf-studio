@@ -50,6 +50,17 @@ import json
     else:
         old = "            from time import perf_counter\n            Path(probe).write_text(str(perf_counter()), encoding='ascii')\n            root.destroy()"
         source = insert(source, old, "            startup_trace.mark('main frame presented')\n            startup_trace.finish(root, studio, asynchronous=True)")
+    source = insert(source, '    root = Root()\n', '''    root = Root()
+    if probe:
+        def startup_callback_error(kind, error, trace):
+            import traceback
+            Path(probe).write_text(json.dumps({
+                'error': ''.join(traceback.format_exception(kind, error, trace)),
+                'points': startup_trace.POINTS,
+            }), encoding='utf-8')
+            root.destroy()
+        root.report_callback_exception = startup_callback_error
+''')
     app.write_text(source, encoding='utf-8')
     splash = worktree / 'startup.py'
     routine = splash.read_text(encoding='utf-8')
@@ -80,6 +91,8 @@ def measure(executable, marker):
     start = time.perf_counter()
     subprocess.run([str(executable)], check=True, timeout=35, env=env)
     data = json.loads(marker.read_text(encoding='utf-8'))
+    if 'error' in data:
+        raise RuntimeError(f'{executable}: {data}')
     stages = {}
     previous = start
     for name, value in data.pop('points'):
